@@ -1,148 +1,188 @@
--- База даних EVshare для MySQL 8.
+﻿-- База даних EVshare для Microsoft SQL Server 2022.
+-- Скрипт можна запускати повторно: наявні таблиці він не чіпає.
 -- Увесь час зберігаємо в UTC, а сайт показує його за місцевим часом.
 -- Графік роботи станцій, навпаки, записано за київським часом.
+-- Тексти, де може бути українська, мають тип NVARCHAR, а службові слова - VARCHAR.
 
-SET NAMES utf8mb4;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON; -- потрібно для JSON-перевірок та індексу з умовою
+GO
 
-CREATE DATABASE IF NOT EXISTS evshare_db
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+IF DB_ID(N'evshare_db') IS NULL
+  CREATE DATABASE evshare_db COLLATE Ukrainian_CI_AS;
+GO
+
+-- Хто лише читає, не чекає на того, хто саме змінює дані, а бачить останню збережену версію.
+-- Від подвійного бронювання захищають окремі замки, див. backend/app/database.py
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'evshare_db' AND is_read_committed_snapshot_on = 0)
+  ALTER DATABASE evshare_db SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+GO
 
 USE evshare_db;
+GO
 
 -- 1. Користувачі всіх ролей
-CREATE TABLE IF NOT EXISTS users (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
-  name          VARCHAR(60)  NOT NULL,
-  email         VARCHAR(255) NOT NULL,
-  password_hash VARCHAR(100) NOT NULL COMMENT 'хеш bcrypt, а не сам пароль',
-  role          ENUM('driver', 'owner', 'admin') NOT NULL,
-  phone         VARCHAR(20)  NOT NULL DEFAULT '',
-  battery_kwh   DECIMAL(5,1) NOT NULL DEFAULT 60 COMMENT 'ємність батареї авто водія',
-  created_at    DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-  UNIQUE KEY uq_users_email (email),
+IF OBJECT_ID(N'dbo.users') IS NULL
+CREATE TABLE dbo.users (
+  id            INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_users PRIMARY KEY,
+  name          NVARCHAR(60)  NOT NULL,
+  email         NVARCHAR(255) NOT NULL CONSTRAINT uq_users_email UNIQUE,
+  password_hash VARCHAR(100)  NOT NULL, -- хеш bcrypt, а не сам пароль
+  role          VARCHAR(10)   NOT NULL,
+  phone         NVARCHAR(20)  NOT NULL CONSTRAINT df_users_phone DEFAULT N'',
+  battery_kwh   DECIMAL(5,1)  NOT NULL CONSTRAINT df_users_battery DEFAULT 60, -- ємність батареї авто водія
+  created_at    DATETIME2(3)  NOT NULL CONSTRAINT df_users_created DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT ck_users_role CHECK (role IN ('driver', 'owner', 'admin')),
   CONSTRAINT ck_users_battery CHECK (battery_kwh BETWEEN 10 AND 250)
-) ENGINE = InnoDB;
+);
+GO
 
--- 2. Зарядні станції. Конектори лежать списком у полі connectors:
+-- 2. Зарядні станції. Конектори лежать списком JSON у полі connectors:
 --    [{"number": 1, "type": "CCS2", "powerKw": 120}, ...]
-CREATE TABLE IF NOT EXISTS charging_stations (
-  id         INT AUTO_INCREMENT PRIMARY KEY,
-  owner_id   INT          NOT NULL,
-  name_uk    VARCHAR(60)  NOT NULL,
-  name_en    VARCHAR(60)  NOT NULL,
-  address_uk VARCHAR(120) NOT NULL,
-  address_en VARCHAR(120) NOT NULL,
-  latitude   DECIMAL(8,5) NOT NULL,
-  longitude  DECIMAL(8,5) NOT NULL,
-  connectors JSON         NOT NULL,
-  created_at DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-  KEY ix_stations_owner (owner_id),
-  CONSTRAINT fk_stations_owner FOREIGN KEY (owner_id) REFERENCES users (id),
+IF OBJECT_ID(N'dbo.charging_stations') IS NULL
+CREATE TABLE dbo.charging_stations (
+  id         INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_stations PRIMARY KEY,
+  owner_id   INT           NOT NULL,
+  name_uk    NVARCHAR(60)  NOT NULL,
+  name_en    NVARCHAR(60)  NOT NULL,
+  address_uk NVARCHAR(120) NOT NULL,
+  address_en NVARCHAR(120) NOT NULL,
+  latitude   DECIMAL(8,5)  NOT NULL,
+  longitude  DECIMAL(8,5)  NOT NULL,
+  connectors NVARCHAR(MAX) NOT NULL,
+  created_at DATETIME2(3)  NOT NULL CONSTRAINT df_stations_created DEFAULT SYSUTCDATETIME(),
+  INDEX ix_stations_owner (owner_id),
+  CONSTRAINT fk_stations_owner FOREIGN KEY (owner_id) REFERENCES dbo.users (id),
   CONSTRAINT ck_stations_place CHECK (latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180),
-  CONSTRAINT ck_stations_connectors CHECK (JSON_LENGTH(connectors) > 0)
-) ENGINE = InnoDB;
+  CONSTRAINT ck_stations_json CHECK (ISJSON(connectors) = 1),
+  -- Це має бути список, у якому є хоча б один конектор
+  CONSTRAINT ck_stations_connectors CHECK (JSON_QUERY(connectors, '$[0]') IS NOT NULL)
+);
+GO
 
 -- 3. Графік і тариф: один рядок на кожен робочий день станції.
---    Немає рядка — цього дня станція зачинена
-CREATE TABLE IF NOT EXISTS station_schedules_tariffs (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
+--    Немає рядка - цього дня станція зачинена
+IF OBJECT_ID(N'dbo.station_schedules_tariffs') IS NULL
+CREATE TABLE dbo.station_schedules_tariffs (
+  id            INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_schedule PRIMARY KEY,
   station_id    INT          NOT NULL,
-  weekday       TINYINT      NOT NULL COMMENT '0 - неділя, 1 - понеділок ... 6 - субота',
-  open_time     TIME         NOT NULL,
-  close_time    TIME         NOT NULL COMMENT '00:00:00 означає північ, кінець доби',
+  weekday       TINYINT      NOT NULL, -- 0 - неділя, 1 - понеділок ... 6 - субота
+  open_time     TIME(0)      NOT NULL,
+  close_time    TIME(0)      NOT NULL, -- 00:00:00 означає північ, кінець доби
   price_per_kwh DECIMAL(6,2) NOT NULL,
-  UNIQUE KEY uq_schedule_day (station_id, weekday),
-  CONSTRAINT fk_schedule_station FOREIGN KEY (station_id) REFERENCES charging_stations (id) ON DELETE CASCADE,
+  CONSTRAINT uq_schedule_day UNIQUE (station_id, weekday),
+  CONSTRAINT fk_schedule_station FOREIGN KEY (station_id) REFERENCES dbo.charging_stations (id) ON DELETE CASCADE,
   CONSTRAINT ck_schedule_weekday CHECK (weekday BETWEEN 0 AND 6),
   CONSTRAINT ck_schedule_time CHECK (close_time > open_time OR close_time = '00:00:00'),
   CONSTRAINT ck_schedule_price CHECK (price_per_kwh > 0)
-) ENGINE = InnoDB;
+);
+GO
 
 -- 4. Бронювання
-CREATE TABLE IF NOT EXISTS bookings (
-  id               INT AUTO_INCREMENT PRIMARY KEY,
+IF OBJECT_ID(N'dbo.bookings') IS NULL
+CREATE TABLE dbo.bookings (
+  id               INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_bookings PRIMARY KEY,
   user_id          INT          NOT NULL,
   station_id       INT          NOT NULL,
-  connector_number INT          NOT NULL COMMENT 'number зі списку charging_stations.connectors',
-  start_time       DATETIME     NOT NULL,
-  end_time         DATETIME     NOT NULL,
-  status           ENUM('pending', 'confirmed', 'completed', 'no_show', 'cancelled') NOT NULL DEFAULT 'pending',
-  hold_expires_at  DATETIME(3)  NULL COMMENT 'до якого часу тримаємо непідтверджений слот',
-  price_per_kwh    DECIMAL(6,2) NOT NULL COMMENT 'ціна на момент бронювання',
-  created_at       DATETIME     NOT NULL DEFAULT (UTC_TIMESTAMP()),
-  KEY ix_bookings_slot (station_id, connector_number, start_time),
-  KEY ix_bookings_user (user_id, start_time),
-  KEY ix_bookings_status (status, start_time),
-  CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES users (id),
-  CONSTRAINT fk_bookings_station FOREIGN KEY (station_id) REFERENCES charging_stations (id),
+  connector_number INT          NOT NULL, -- number зі списку charging_stations.connectors
+  start_time       DATETIME2(3) NOT NULL,
+  end_time         DATETIME2(3) NOT NULL,
+  status           VARCHAR(10)  NOT NULL CONSTRAINT df_bookings_status DEFAULT 'pending',
+  hold_expires_at  DATETIME2(3) NULL,     -- до якого часу тримаємо непідтверджений слот
+  price_per_kwh    DECIMAL(6,2) NOT NULL, -- ціна на момент бронювання
+  created_at       DATETIME2(3) NOT NULL CONSTRAINT df_bookings_created DEFAULT SYSUTCDATETIME(),
+  INDEX ix_bookings_slot (station_id, connector_number, start_time),
+  INDEX ix_bookings_user (user_id, start_time),
+  INDEX ix_bookings_status (status, start_time),
+  CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES dbo.users (id),
+  CONSTRAINT fk_bookings_station FOREIGN KEY (station_id) REFERENCES dbo.charging_stations (id),
+  CONSTRAINT ck_bookings_status CHECK (status IN ('pending', 'confirmed', 'completed', 'no_show', 'cancelled')),
   CONSTRAINT ck_bookings_time CHECK (end_time > start_time)
-) ENGINE = InnoDB;
+);
+GO
 
 -- 5. Зарядки. Водія, станцію й конектор беремо з бронювання
-CREATE TABLE IF NOT EXISTS charging_sessions (
-  id               INT AUTO_INCREMENT PRIMARY KEY,
-  booking_id       INT           NOT NULL,
-  status           ENUM('active', 'completed') NOT NULL DEFAULT 'active',
-  started_at       DATETIME(3)   NOT NULL,
-  ended_at         DATETIME(3)   NULL,
+IF OBJECT_ID(N'dbo.charging_sessions') IS NULL
+CREATE TABLE dbo.charging_sessions (
+  id               INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_sessions PRIMARY KEY,
+  booking_id       INT           NOT NULL CONSTRAINT uq_sessions_booking UNIQUE,
+  status           VARCHAR(10)   NOT NULL CONSTRAINT df_sessions_status DEFAULT 'active',
+  started_at       DATETIME2(3)  NOT NULL,
+  ended_at         DATETIME2(3)  NULL,
   battery_kwh      DECIMAL(5,1)  NOT NULL,
   start_percent    DECIMAL(5,2)  NOT NULL,
   end_percent      DECIMAL(5,2)  NULL,
-  energy_kwh       DECIMAL(8,2)  NOT NULL DEFAULT 0,
-  duration_minutes INT           NOT NULL DEFAULT 0,
+  energy_kwh       DECIMAL(8,2)  NOT NULL CONSTRAINT df_sessions_energy DEFAULT 0,
+  duration_minutes INT           NOT NULL CONSTRAINT df_sessions_duration DEFAULT 0,
   price_per_kwh    DECIMAL(6,2)  NOT NULL,
-  total_cost       DECIMAL(10,2) NOT NULL DEFAULT 0,
-  UNIQUE KEY uq_sessions_booking (booking_id),
-  KEY ix_sessions_status (status),
-  CONSTRAINT fk_sessions_booking FOREIGN KEY (booking_id) REFERENCES bookings (id)
-) ENGINE = InnoDB;
+  total_cost       DECIMAL(10,2) NOT NULL CONSTRAINT df_sessions_cost DEFAULT 0,
+  INDEX ix_sessions_status (status),
+  CONSTRAINT fk_sessions_booking FOREIGN KEY (booking_id) REFERENCES dbo.bookings (id),
+  CONSTRAINT ck_sessions_status CHECK (status IN ('active', 'completed'))
+);
+GO
 
 -- 6. Показники лічильника під час зарядки
-CREATE TABLE IF NOT EXISTS meter_values (
-  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+IF OBJECT_ID(N'dbo.meter_values') IS NULL
+CREATE TABLE dbo.meter_values (
+  id              BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT pk_meter PRIMARY KEY,
   session_id      INT          NOT NULL,
-  recorded_at     DATETIME(3)  NOT NULL,
+  recorded_at     DATETIME2(3) NOT NULL,
   energy_kwh      DECIMAL(8,2) NOT NULL,
   power_kw        DECIMAL(6,1) NOT NULL,
   battery_percent DECIMAL(5,2) NOT NULL,
-  KEY ix_meter_session (session_id, recorded_at),
-  CONSTRAINT fk_meter_session FOREIGN KEY (session_id) REFERENCES charging_sessions (id) ON DELETE CASCADE
-) ENGINE = InnoDB;
+  INDEX ix_meter_session (session_id, recorded_at),
+  CONSTRAINT fk_meter_session FOREIGN KEY (session_id) REFERENCES dbo.charging_sessions (id) ON DELETE CASCADE
+);
+GO
 
 -- 7. Рух грошей. Кожна зарядка дає три рядки: оплата водія (payment),
 --    дохід власника (owner_income) і комісія сервісу (service_fee).
 --    Виплата власнику (payout) із зарядкою не пов'язана
-CREATE TABLE IF NOT EXISTS financial_transactions (
-  id         INT AUTO_INCREMENT PRIMARY KEY,
-  user_id    INT           NOT NULL COMMENT 'водій для payment, власник для решти',
+IF OBJECT_ID(N'dbo.financial_transactions') IS NULL
+CREATE TABLE dbo.financial_transactions (
+  id         INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_transactions PRIMARY KEY,
+  user_id    INT           NOT NULL, -- водій для payment, власник для решти
   session_id INT           NULL,
-  type       ENUM('payment', 'owner_income', 'service_fee', 'payout') NOT NULL,
-  status     ENUM('processing', 'completed') NOT NULL DEFAULT 'completed',
+  type       VARCHAR(20)   NOT NULL,
+  status     VARCHAR(10)   NOT NULL CONSTRAINT df_transactions_status DEFAULT 'completed',
   amount     DECIMAL(10,2) NOT NULL,
-  created_at DATETIME      NOT NULL DEFAULT (UTC_TIMESTAMP()),
-  UNIQUE KEY uq_transaction_session (session_id, type),
-  KEY ix_transactions_user (user_id, type),
-  CONSTRAINT fk_transactions_user FOREIGN KEY (user_id) REFERENCES users (id),
-  CONSTRAINT fk_transactions_session FOREIGN KEY (session_id) REFERENCES charging_sessions (id),
+  created_at DATETIME2(3)  NOT NULL CONSTRAINT df_transactions_created DEFAULT SYSUTCDATETIME(),
+  -- За одну зарядку не можна заплатити двічі. Умова WHERE потрібна, бо SQL Server
+  -- вважає два NULL однаковими й інакше дозволив би лише одну виплату на всю таблицю
+  INDEX uq_transactions_session UNIQUE (session_id, type) WHERE session_id IS NOT NULL,
+  INDEX ix_transactions_user (user_id, type),
+  CONSTRAINT fk_transactions_user FOREIGN KEY (user_id) REFERENCES dbo.users (id),
+  CONSTRAINT fk_transactions_session FOREIGN KEY (session_id) REFERENCES dbo.charging_sessions (id),
+  CONSTRAINT ck_transactions_type CHECK (type IN ('payment', 'owner_income', 'service_fee', 'payout')),
+  CONSTRAINT ck_transactions_status CHECK (status IN ('processing', 'completed')),
   CONSTRAINT ck_transactions_amount CHECK (amount >= 0)
-) ENGINE = InnoDB;
+);
+GO
 
 -- 8. Журнал подій. Аварії теж тут: event_type = 'incident',
 --    code - що зламалося, resolved_at - коли полагодили
-CREATE TABLE IF NOT EXISTS event_logs (
-  id               INT AUTO_INCREMENT PRIMARY KEY,
-  event_type       VARCHAR(40) NOT NULL,
-  code             VARCHAR(40) NULL,
-  user_id          INT         NULL,
-  station_id       INT         NULL,
-  connector_number INT         NULL,
-  booking_id       INT         NULL,
-  created_at       DATETIME    NOT NULL DEFAULT (UTC_TIMESTAMP()),
-  resolved_at      DATETIME    NULL,
-  KEY ix_events_type (event_type, resolved_at),
-  KEY ix_events_station (station_id),
-  CONSTRAINT fk_events_user FOREIGN KEY (user_id) REFERENCES users (id),
-  CONSTRAINT fk_events_station FOREIGN KEY (station_id) REFERENCES charging_stations (id),
-  CONSTRAINT fk_events_booking FOREIGN KEY (booking_id) REFERENCES bookings (id)
-) ENGINE = InnoDB;
+IF OBJECT_ID(N'dbo.event_logs') IS NULL
+CREATE TABLE dbo.event_logs (
+  id               INT IDENTITY(1,1) NOT NULL CONSTRAINT pk_events PRIMARY KEY,
+  event_type       VARCHAR(40)  NOT NULL,
+  code             VARCHAR(40)  NULL,
+  user_id          INT          NULL,
+  station_id       INT          NULL,
+  connector_number INT          NULL,
+  booking_id       INT          NULL,
+  created_at       DATETIME2(3) NOT NULL CONSTRAINT df_events_created DEFAULT SYSUTCDATETIME(),
+  resolved_at      DATETIME2(3) NULL,
+  INDEX ix_events_type (event_type, resolved_at),
+  INDEX ix_events_station (station_id),
+  -- MySQL створював ці два індекси для зовнішніх ключів сам, SQL Server - ні
+  INDEX ix_events_user (user_id),
+  INDEX ix_events_booking (booking_id),
+  CONSTRAINT fk_events_user FOREIGN KEY (user_id) REFERENCES dbo.users (id),
+  CONSTRAINT fk_events_station FOREIGN KEY (station_id) REFERENCES dbo.charging_stations (id),
+  CONSTRAINT fk_events_booking FOREIGN KEY (booking_id) REFERENCES dbo.bookings (id)
+);
+GO
+
+PRINT N'Готово: база evshare_db і 8 таблиць.';
+GO

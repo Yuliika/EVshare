@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from .config import settings
 from .errors import AppError
@@ -54,8 +54,9 @@ def handle_validation_error(request: Request, error: RequestValidationError) -> 
     return error_response(422, "invalidData", f"Перевірте поля: {fields}")
 
 
-@app.exception_handler(OperationalError)
-def handle_database_error(request: Request, error: OperationalError) -> JSONResponse:
+@app.exception_handler(InterfaceError)  # немає драйвера або база не впустила
+@app.exception_handler(OperationalError)  # SQL Server зупинено
+def handle_database_error(request: Request, error: InterfaceError | OperationalError) -> JSONResponse:
     logger.error("База даних не відповідає: %s", error.orig)
     return error_response(503, "serverDown", "База даних не відповідає")
 

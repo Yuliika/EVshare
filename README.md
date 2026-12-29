@@ -8,50 +8,58 @@
 | --- | --- | --- |
 | `frontend/` | Сайт: React, TypeScript, Vite | Готово |
 | `backend/` | Сервер: Python, FastAPI, SQLAlchemy | Готово |
-| `database/` | База даних: MySQL 8 | Готово |
+| `database/` | База даних: Microsoft SQL Server 2022 | Готово |
 | `simulator/` | Симулятор зарядної станції: Node.js | Заплановано |
 
 Сайт надсилає запити серверу, а сервер читає й змінює базу даних.
 
 ## Перше налаштування (Windows, PowerShell)
 
-Потрібні [Node.js](https://nodejs.org), [Python 3.12](https://www.python.org/downloads/) або новіший і MySQL 8. Команди виконуйте з папки проєкту.
+Потрібні [Node.js](https://nodejs.org), [Python 3.12](https://www.python.org/downloads/) або новіший, Microsoft SQL Server 2022 і SQL Server Management Studio (SSMS). Команди виконуйте з папки проєкту.
 
-### 1. Встановити MySQL 8
+### 1. Підготувати SQL Server
 
-```powershell
-winget install --id Oracle.MySQL
-```
-
-Або завантажте MySQL Community Server 8.4 (MSI) з https://dev.mysql.com/downloads/mysql/.
-
-Після встановлення відкрийте з меню «Пуск» програму **MySQL Configurator**. Усі налаштування лишіть стандартними (порт 3306, запуск як служба Windows), придумайте й запам'ятайте пароль користувача `root`.
-
-Щоб у поточному вікні PowerShell працювала команда `mysql`:
+Перевірте, що служба бази працює (має бути `Running`):
 
 ```powershell
-$env:Path += ";C:\Program Files\MySQL\MySQL Server 8.4\bin"
-mysql --version
+Get-Service MSSQLSERVER
 ```
+
+Якщо вона зупинена, відкрийте **SQL Server 2022 Configuration Manager** → SQL Server Services → правою кнопкою на SQL Server (MSSQLSERVER) → Start.
+
+Щоб Python міг говорити з базою, потрібен драйвер **ODBC Driver 18 for SQL Server**. Чи є він:
+
+```powershell
+Get-OdbcDriver -Name "ODBC Driver 1* for SQL Server" -Platform 64-bit
+```
+
+Якщо версії 18 у списку немає, встановіть (Windows попросить дозвіл адміністратора):
+
+```powershell
+winget install --id Microsoft.msodbcsql.18 --source winget
+```
+
+Або завантажте x64-інсталятор зі сторінки https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server.
 
 ### 2. Створити базу
 
-Кожна команда запитає пароль `root`:
+**У SSMS:**
+
+1. Відкрийте SSMS і під'єднайтеся: Server name `localhost`, Authentication `Windows Authentication`. Якщо є поле Trust server certificate, увімкніть його.
+2. File → Open → File (Ctrl+O), виберіть `database/schema.sql`, натисніть Execute (F5). Унизу з'явиться «Готово: база evshare_db і 8 таблиць».
+3. Так само відкрийте й виконайте `database/seed.sql`.
+4. Ліворуч на Databases натисніть правою кнопкою → Refresh. З'явиться `evshare_db`.
+
+Подивитися дані: правою кнопкою на таблиці → Select Top 1000 Rows.
+
+**Або в PowerShell** (`-f 65001` означає кодування UTF-8):
 
 ```powershell
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/seed.sql"
+sqlcmd -S localhost -E -b -f 65001 -i database/schema.sql
+sqlcmd -S localhost -E -b -f 65001 -i database/seed.sql
 ```
 
-`schema.sql` створює базу `evshare_db` і 8 таблиць, `seed.sql` додає тестові дані (запускайте його один раз).
-
-Тепер створіть для сервера окремого користувача бази. Увійдіть командою `mysql -u root -p` і виконайте, вписавши свій пароль:
-
-```sql
-CREATE USER 'evshare'@'localhost' IDENTIFIED BY 'ваш_пароль';
-GRANT SELECT, INSERT, UPDATE, DELETE ON evshare_db.* TO 'evshare'@'localhost';
-EXIT;
-```
+`schema.sql` можна запускати повторно, наявні таблиці він не чіпає. `seed.sql` додає тестові дані лише в порожню базу, вдруге він нічого не змінить і покаже повідомлення.
 
 ### 3. Налаштувати сервер
 
@@ -62,12 +70,31 @@ py -m venv .venv
 copy .env.example .env
 ```
 
-Відкрийте `backend/.env` і впишіть:
+Відкрийте `backend/.env` і впишіть `JWT_SECRET`: довгий випадковий рядок. Створити його можна так: `py -c "import secrets; print(secrets.token_hex(32))"`.
 
-- `DB_PASSWORD`: пароль користувача `evshare` з кроку 2;
-- `JWT_SECRET`: довгий випадковий рядок. Створити його можна так: `py -c "import secrets; print(secrets.token_hex(32))"`.
+Рядки бази вже готові для Windows Authentication: `DB_USER` порожній, тож сервер входить у базу як ваш користувач Windows (`Trusted_Connection=yes`) і пароль не потрібен.
 
 Файл `.env` не потрапляє в Git, у репозиторії є лише зразок `.env.example`.
+
+<details>
+<summary>Необов'язково: вхід у базу за паролем (SQL Server Authentication)</summary>
+
+Так сервер матиме лише мінімальні права: читати, додавати, змінювати й видаляти рядки, але не таблиці.
+
+1. У SSMS: правою кнопкою на сервері → Properties → Security → SQL Server and Windows Authentication mode. Потім перезапустіть службу SQL Server.
+2. Виконайте, вписавши свій пароль:
+
+   ```sql
+   CREATE LOGIN evshare WITH PASSWORD = N'ваш_пароль', DEFAULT_DATABASE = evshare_db;
+   GO
+   USE evshare_db;
+   CREATE USER evshare FOR LOGIN evshare;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO evshare;
+   ```
+
+3. У `backend/.env` вкажіть `DB_USER=evshare` і цей пароль у `DB_PASSWORD`.
+
+</details>
 
 ### 4. Встановити бібліотеки сайту
 
@@ -78,7 +105,7 @@ npm install
 
 ## Щоденний запуск
 
-Потрібні два вікна термінала. MySQL запускається разом із Windows.
+Потрібні два вікна термінала. SQL Server запускається разом із Windows.
 
 Сервер:
 
@@ -110,7 +137,7 @@ npm run dev
 ## Правила бронювання
 
 - Слот триває 30 хвилин. Після вибору він утримується 5 хвилин (`pending`), потім звільняється сам (`cancelled`).
-- Два бронювання одного конектора не перетинаються. Водій не може мати два бронювання на один час.
+- Два бронювання одного конектора не перетинаються, навіть якщо кілька водіїв натиснули кнопку одночасно: сервер замикає станцію (`UPDLOCK, HOLDLOCK`), і решта чекає своєї черги. Водій не може мати два бронювання на один час.
 - Зарядку можна почати від 15 хвилин до початку слота й до 15 хвилин після. Далі бронювання отримує статус `no_show`.
 - Комісія сервісу 10%.
 - Зарядку поки імітує сервер: 1 секунда дорівнює 1 хвилині. Швидкість змінює `CHARGING_SPEED` у `.env`.
@@ -122,10 +149,21 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-MySQL для них не потрібен: тести працюють у тимчасовій базі в пам'яті й не чіпають ваші дані.
+SQL Server для них не потрібен: тести працюють у тимчасовій базі SQLite в пам'яті й не чіпають ваші дані. Один тест (десять водіїв бронюють той самий слот) позначено як пропущений: SQLite не вміє такої перевірки.
+
+Щоб виконати всі тести на SQL Server, потрібна окрема порожня база:
+
+```powershell
+sqlcmd -S localhost -E -Q "CREATE DATABASE evshare_test; ALTER DATABASE evshare_test SET READ_COMMITTED_SNAPSHOT ON"
+$env:TEST_DATABASE_URL = "mssql+pyodbc://@localhost/evshare_test?driver=ODBC+Driver+18+for+SQL+Server&Trusted_Connection=yes&TrustServerCertificate=yes"
+.venv\Scripts\python -m pytest
+Remove-Item env:TEST_DATABASE_URL
+```
 
 ## Якщо щось не працює
 
-- **«Сервер або база даних не відповідає»**: перевірте, чи запущено uvicorn і службу MySQL (у PowerShell: `Get-Service MySQL*`).
-- **Access denied у вікні сервера**: пароль у `backend/.env` не збігається з паролем користувача `evshare`.
-- **Почати з чистих даних**: виконайте `mysql -u root -p -e "DROP DATABASE evshare_db"` і повторіть дві перші команди кроку 2. Усі ваші бронювання та станції зникнуть.
+- **«Сервер або база даних не відповідає»**: перевірте, чи запущено uvicorn і службу бази (`Get-Service MSSQLSERVER`). Точну причину видно у вікні сервера:
+  - `Data source name not found`: немає драйвера, вказаного в `DB_DRIVER`. Встановіть ODBC Driver 18 (крок 1). Якщо у вас є версія 17, можна просто написати `DB_DRIVER=ODBC Driver 17 for SQL Server`;
+  - `Cannot open database "evshare_db"`: базу ще не створено (крок 2);
+  - `Login failed`: ваш користувач Windows не має доступу до бази або неправильний пароль у `.env`.
+- **Почати з чистих даних**: зупиніть сервер, у SSMS натисніть правою кнопкою на `evshare_db` → Delete → позначте Close existing connections → OK. Потім повторіть крок 2. Усі ваші бронювання та станції зникнуть.

@@ -3,26 +3,24 @@
 from datetime import datetime, time
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Numeric, String, UniqueConstraint
-from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
+from sqlalchemy import JSON, Enum, ForeignKey, Index, Numeric, String, Unicode, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from . import clock
 from .database import Base
 
-# Час із мілісекундами
-PreciseTime = DateTime().with_variant(MYSQL_DATETIME(fsp=3), "mysql")
+# Unicode — це NVARCHAR у базі (текст українською), а String — VARCHAR (службові слова)
 
 
 class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(60))
-    email: Mapped[str] = mapped_column(String(255), unique=True)
+    name: Mapped[str] = mapped_column(Unicode(60))
+    email: Mapped[str] = mapped_column(Unicode(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(100))
     role: Mapped[str] = mapped_column(Enum("driver", "owner", "admin"))
-    phone: Mapped[str] = mapped_column(String(20), default="")
+    phone: Mapped[str] = mapped_column(Unicode(20), default="")
     battery_kwh: Mapped[Decimal] = mapped_column(Numeric(5, 1), default=Decimal(60))
     created_at: Mapped[datetime] = mapped_column(default=lambda: clock.now())
 
@@ -32,10 +30,10 @@ class Station(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    name_uk: Mapped[str] = mapped_column(String(60))
-    name_en: Mapped[str] = mapped_column(String(60))
-    address_uk: Mapped[str] = mapped_column(String(120))
-    address_en: Mapped[str] = mapped_column(String(120))
+    name_uk: Mapped[str] = mapped_column(Unicode(60))
+    name_en: Mapped[str] = mapped_column(Unicode(60))
+    address_uk: Mapped[str] = mapped_column(Unicode(120))
+    address_en: Mapped[str] = mapped_column(Unicode(120))
     latitude: Mapped[Decimal] = mapped_column(Numeric(8, 5))
     longitude: Mapped[Decimal] = mapped_column(Numeric(8, 5))
     # Список виду [{"number": 1, "type": "CCS2", "powerKw": 120}]
@@ -88,7 +86,7 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(
         Enum("pending", "confirmed", "completed", "no_show", "cancelled"), default="pending"
     )
-    hold_expires_at: Mapped[datetime | None] = mapped_column(PreciseTime)
+    hold_expires_at: Mapped[datetime | None]
     price_per_kwh: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     created_at: Mapped[datetime] = mapped_column(default=lambda: clock.now())
 
@@ -102,8 +100,8 @@ class ChargingSession(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id"), unique=True)
     status: Mapped[str] = mapped_column(Enum("active", "completed"), default="active")
-    started_at: Mapped[datetime] = mapped_column(PreciseTime)
-    ended_at: Mapped[datetime | None] = mapped_column(PreciseTime)
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
     battery_kwh: Mapped[Decimal] = mapped_column(Numeric(5, 1))
     start_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
     end_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
@@ -120,7 +118,7 @@ class MeterValue(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("charging_sessions.id"))
-    recorded_at: Mapped[datetime] = mapped_column(PreciseTime)
+    recorded_at: Mapped[datetime]
     energy_kwh: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     power_kw: Mapped[Decimal] = mapped_column(Numeric(6, 1))
     battery_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
@@ -128,7 +126,16 @@ class MeterValue(Base):
 
 class Transaction(Base):
     __tablename__ = "financial_transactions"
-    __table_args__ = (UniqueConstraint("session_id", "type"),)
+    # Умова потрібна, бо SQL Server вважає два NULL однаковими, а у виплат session_id порожній
+    __table_args__ = (
+        Index(
+            "uq_transactions_session",
+            "session_id",
+            "type",
+            unique=True,
+            mssql_where=text("session_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))

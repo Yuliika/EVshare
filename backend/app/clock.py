@@ -11,7 +11,7 @@ LOCAL = ZoneInfo(TIMEZONE)
 def now() -> datetime:
     """Поточний час в UTC. У базі зберігаємо саме такий, без позначки поясу."""
     moment = datetime.now(UTC).replace(tzinfo=None)
-    # MySQL зберігає мілісекунди, тож мікросекунди відкидаємо
+    # База зберігає мілісекунди, тож мікросекунди відкидаємо
     return moment.replace(microsecond=moment.microsecond // 1000 * 1000)
 
 

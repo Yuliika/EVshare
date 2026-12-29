@@ -20,7 +20,7 @@ def tick() -> None:
             with SessionLocal() as db:
                 job(db, clock.now())
         except Exception as error:
-            # Наприклад, MySQL тимчасово зупинено: спробуємо через кілька секунд
+            # Наприклад, SQL Server тимчасово зупинено: спробуємо через кілька секунд
             logger.error("Планувальник, %s: %s", job.__name__, error)
 
 

@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import joinedload
 
 from .. import clock
@@ -54,7 +54,7 @@ def incidents(user: Admin, db: Db) -> list[IncidentOut]:
         .where(EventLog.event_type == "incident")
         .options(joinedload(EventLog.station))
         # Спочатку неусунені, потім нові
-        .order_by(EventLog.resolved_at.is_not(None), EventLog.created_at.desc())
+        .order_by(case((EventLog.resolved_at.is_(None), 0), else_=1), EventLog.created_at.desc())
     )
     return [incident_view(event) for event in events]
 

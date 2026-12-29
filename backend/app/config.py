@@ -12,10 +12,11 @@ ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
-    db_host: str = "127.0.0.1"
-    db_port: int = 3306
+    db_server: str = "localhost"
     db_name: str = "evshare_db"
-    db_user: str = "evshare"
+    db_driver: str = "ODBC Driver 18 for SQL Server"
+    # Порожнє ім'я означає Windows Authentication: входимо як поточний користувач Windows
+    db_user: str = ""
     db_password: str = ""
 
     # Короткий секрет легко підібрати, тому сервер з ним не запуститься
@@ -28,15 +29,18 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
+        # Сертифікат локального SQL Server підписано ним самим, тож просимо драйвер йому довіряти
+        query = {"driver": self.db_driver, "TrustServerCertificate": "yes"}
+        if not self.db_user:
+            query["Trusted_Connection"] = "yes"  # це і є Windows Authentication
         # URL.create сам екранує спецсимволи в паролі
         return URL.create(
-            "mysql+pymysql",
-            username=self.db_user,
-            password=self.db_password,
-            host=self.db_host,
-            port=self.db_port,
+            "mssql+pyodbc",
+            username=self.db_user or None,
+            password=self.db_password if self.db_user else None,
+            host=self.db_server,
             database=self.db_name,
-            query={"charset": "utf8mb4"},
+            query=query,
         )
 
 

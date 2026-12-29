@@ -41,10 +41,13 @@ def create_booking(data: BookingIn, user: Driver, db: Db) -> BookingOut:
     start = data.start.astimezone(UTC).replace(tzinfo=None)
 
     # Водій тримає лише один слот: попередній непідтверджений знімаємо
-    for old in db.scalars(
-        select(Booking).where(Booking.user_id == user.id, Booking.status == "pending").with_for_update()
-    ):
-        old.status = "cancelled"
+    old_ids = db.scalars(
+        select(Booking.id).where(Booking.user_id == user.id, Booking.status == "pending")
+    ).all()
+    for old_id in old_ids:
+        old = lock(db, Booking, old_id)
+        if old.status == "pending":  # поки чекали на замок, планувальник міг його зняти
+            old.status = "cancelled"
     db.flush()
 
     slots = build_slots(db, station, data.connector_id, clock.to_local(start).date(), now)
@@ -106,6 +109,10 @@ def get_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
 @router.post("/{booking_id}/confirm")
 def confirm_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
     """Крок 2: підтвердити, поки не минуло 5 хвилин."""
+    booking = db.get(Booking, booking_id)
+    if booking:
+        # Замок на станцію: в останню мить слот не дістанеться ще й іншому водієві
+        lock(db, Station, booking.station_id)
     booking = lock_own(db, booking_id, user)
     # Час перевіряємо й тут: планувальник міг ще не встигнути зняти слот
     if booking.status != "pending" or booking.hold_expires_at <= clock.now():

@@ -3,10 +3,9 @@ fastapi==0.170.2
 uvicorn[standard]==0.58.0
 pydantic-settings==2.16.4
 
-# База даних. cryptography потрібна для входу в MySQL 8
+# База даних. Для pyodbc у Windows має бути ще й ODBC Driver 18 for SQL Server
 sqlalchemy==2.1.10
-pymysql==1.2.4
-cryptography==51.0.1
+pyodbc==5.5.0
 
 # Паролі й токени
 bcrypt==5.1.0

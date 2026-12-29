@@ -38,7 +38,10 @@ def schedule_rows(data: TariffIn) -> list[ScheduleTariff]:
 
 @router.get("/stations")
 def my_stations(user: Owner, db: Db) -> list[OwnerStationOut]:
-    stations = db.scalars(select(Station).where(Station.owner_id == user.id).order_by(Station.id))
+    # all() дочитує відповідь до кінця: SQL Server не приймає новий запит, поки читається попередній
+    stations = db.scalars(
+        select(Station).where(Station.owner_id == user.id).order_by(Station.id)
+    ).all()
     totals = station_totals(db)
     result = []
     for view in station_views(db, stations):
