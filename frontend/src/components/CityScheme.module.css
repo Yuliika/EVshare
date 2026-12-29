@@ -1,0 +1,64 @@
+.scheme {
+  overflow: hidden;
+}
+
+.map {
+  position: relative;
+  aspect-ratio: 600 / 440;
+}
+
+.map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Позначка станції */
+.pin {
+  position: absolute;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  color: #0b1423;
+  font-weight: 700;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+
+.pin:hover {
+  box-shadow: 0 0 0 2px var(--text-muted);
+}
+
+.pin[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.pinFree {
+  background: var(--ok);
+}
+
+.pinBusy {
+  background: var(--warn);
+}
+
+.pinFault {
+  background: var(--danger);
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.name {
+  font-size: 1.15rem;
+  font-weight: 650;
+}

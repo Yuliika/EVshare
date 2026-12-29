@@ -1,0 +1,77 @@
+/*
+  Кольори трьох тем. У решті стилів пишемо лише var(--назва),
+  тому, щоб змінити колір на всьому сайті, достатньо змінити його тут.
+
+  Кольори з закінченням -text — ті самі статуси, але для написів:
+  на білому тлі яскраві зелений і жовтий погано читаються, тож там вони темніші.
+*/
+
+/* Темна — основна */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1b2d;
+  --card: #1b2a41;
+  --border: #2d4060;
+  --control-border: #64789a;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #5a97f8;
+  --on-accent: #0b1423; /* напис на синій кнопці */
+  --link: #7fb0ff;
+  --ok: #22d3a5; /* зарядка й «вільно» */
+  --ok-text: #22d3a5;
+  --warn: #f5b83d; /* попередження й таймер */
+  --warn-text: #f5b83d;
+  --danger: #ef5b5b; /* аварія */
+  --danger-text: #f58080;
+  --map-water: #1d3a63;
+  --map-road: #33476a;
+}
+
+/* Світла */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --card: #ffffff;
+  --border: #d8e0eb;
+  --control-border: #76869d;
+  --text: #0f1b2d;
+  --text-muted: #52627a;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
+  --link: #1d4ed8;
+  --ok: #22d3a5;
+  --ok-text: #08735a;
+  --warn: #f5b83d;
+  --warn-text: #855400;
+  --danger: #ef5b5b;
+  --danger-text: #c02f2f;
+  --map-water: #cfe1f8;
+  --map-road: #d5ddea;
+}
+
+/* Синя ніч */
+[data-theme='night'] {
+  color-scheme: dark;
+  --bg: #070f33;
+  --card: #111d54;
+  --border: #26367e;
+  --control-border: #6b7fd0;
+  --text: #eef2ff;
+  --text-muted: #a3b1e0;
+  --accent: #5b8cff;
+  --accent-hover: #7ba3ff;
+  --on-accent: #060c29;
+  --link: #9dbbff;
+  --ok: #22d3a5;
+  --ok-text: #22d3a5;
+  --warn: #f5b83d;
+  --warn-text: #f5b83d;
+  --danger: #ef5b5b;
+  --danger-text: #ff8f8f;
+  --map-water: #1a3c94;
+  --map-road: #2c3d8a;
+}

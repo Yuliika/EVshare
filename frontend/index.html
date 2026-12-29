@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="uk" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Ставимо збережену тему ще до появи сторінки, щоб екран не блимав.
+      // Ключ і назви тем мають збігатися з src/settings/SettingsContext.tsx
+      try {
+        const theme = localStorage.getItem('evshare-theme')
+        if (['dark', 'light', 'night'].includes(theme)) {
+          document.documentElement.dataset.theme = theme
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
