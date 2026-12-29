@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
-      // Ставимо збережену тему ще до появи сторінки, щоб екран не блимав.
+      // Ставимо тему ще до появи сторінки, щоб екран не блимав.
       // Ключ і назви тем мають збігатися з src/settings/SettingsContext.tsx
       try {
-        const theme = localStorage.getItem('evshare-theme')
-        if (['dark', 'light', 'night'].includes(theme)) {
-          document.documentElement.dataset.theme = theme
+        const theme = localStorage.getItem('evshare-theme-mode')
+        const systemLight = matchMedia('(prefers-color-scheme: light)').matches
+        if (theme === 'light' || (theme !== 'dark' && systemLight)) {
+          document.documentElement.dataset.theme = 'light'
         }
       } catch {}
     </script>

@@ -1,19 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { api, CONNECTOR_TYPES, type ConnectorType } from '../api'
+import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
+import { CITIES } from '../utils/cities'
 import { useAction } from '../utils/useApi'
 import { ErrorText } from './DataState'
-import { CITY_CENTER } from './leaflet'
 import { LocationPicker } from './LocationPicker'
 import { TariffFields, type Tariff } from './TariffFields'
 
 // Форма «Додати станцію» в кабінеті власника
 export function StationForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
   const { t } = useSettings()
+  const { user } = useAuth()
+  const [lat, lng] = CITIES[user?.city ?? 'lviv']
   const { busy, error, run } = useAction()
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
-  const [place, setPlace] = useState({ lat: String(CITY_CENTER[0]), lng: String(CITY_CENTER[1]) })
+  const [place, setPlace] = useState({ lat: String(lat), lng: String(lng) })
   const [tariff, setTariff] = useState<Tariff>({
     price: '15',
     schedule: { days: [0, 1, 2, 3, 4, 5, 6], open: '08:00', close: '22:00' },

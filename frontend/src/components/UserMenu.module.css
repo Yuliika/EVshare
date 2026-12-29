@@ -1,0 +1,53 @@
+.box {
+  position: relative;
+}
+
+.button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.button:hover,
+.button[aria-expanded='true'] {
+  box-shadow: 0 0 0 3px var(--accent-2);
+}
+
+.menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.6rem);
+  inset-inline-end: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 14rem;
+  padding: 0.5rem;
+  box-shadow: var(--shadow);
+}
+
+.who {
+  display: grid;
+  margin-bottom: 0.4rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.menu > a,
+.menu > button {
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu > a:hover,
+.menu > button:hover {
+  background: var(--accent-soft);
+}

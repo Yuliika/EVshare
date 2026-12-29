@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type Booking, type ErrorCode, type Session } from '../api'
+import { AccessInfo } from '../components/AccessInfo'
 import { Battery } from '../components/Battery'
 import { DataState, ErrorText } from '../components/DataState'
+import { PayButton } from '../components/PayButton'
 import { ReceiptRows } from '../components/Receipt'
 import { StatusBadge } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
@@ -14,7 +16,7 @@ import styles from './ChargingPage.module.css'
 
 // Зарядка за бронюванням: почати → стежити → зупинити → чек
 export function ChargingPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const id = Number(useParams().bookingId)
   const { data: booking, error, reload } = useApi(() => api.getBooking(id), [id])
 
@@ -28,7 +30,7 @@ export function ChargingPage() {
       ) : (
         <>
           <p className="lead">
-            {booking.station.name[language]}, {booking.connector.type} {booking.connector.powerKw}{' '}
+            {local(booking.station.name)}, {booking.connector.type} {booking.connector.powerKw}{' '}
             {t.station.kw}
           </p>
           {booking.sessionId ? (
@@ -59,6 +61,16 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
       </section>
     )
   }
+  if (booking.status === 'requested') {
+    return (
+      <section className={`card ${styles.panel}`}>
+        <p>{t.booking.requestedText}</p>
+        <Link to="/bookings" className="button button--outline">
+          {t.booking.toBookings}
+        </Link>
+      </section>
+    )
+  }
   if (booking.status !== 'confirmed' || now >= Date.parse(booking.end)) {
     return (
       <section className={`card ${styles.panel}`}>
@@ -79,6 +91,7 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
           ? `${t.charging.tooEarly} ${format.dateTime(booking.canStartFrom)}.`
           : t.charging.ready}
       </p>
+      <AccessInfo booking={booking} />
       <button
         type="button"
         className="button"
@@ -127,6 +140,14 @@ function LiveSession({ sessionId }: { sessionId: number }) {
 
       {active ? (
         <>
+          {session.percent >= 100 && session.idleFee > 0 && (
+            <p role="status">
+              <StatusBadge tone="warn">{t.charging.full}</StatusBadge>
+              <br />
+              {t.charging.idleNote} {t.receipt.idle}: {session.idleMinutes} {t.common.min},{' '}
+              {format.money(session.idleCost)}
+            </p>
+          )}
           <dl className={styles.counters}>
             <div>
               <dt>{t.common.energy}</dt>
@@ -162,9 +183,14 @@ function LiveSession({ sessionId }: { sessionId: number }) {
       ) : (
         <>
           <ReceiptRows session={session} />
-          <Link to="/bookings" className="button">
-            {t.booking.toBookings}
-          </Link>
+          <div className="row">
+            {!session.paid && (
+              <PayButton session={session} onPaid={setSession} />
+            )}
+            <Link to="/bookings" className="button button--outline">
+              {t.booking.toBookings}
+            </Link>
+          </div>
         </>
       )}
       <ErrorText code={error ?? watchError} />

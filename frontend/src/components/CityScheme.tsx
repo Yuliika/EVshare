@@ -26,7 +26,7 @@ const isInside = ({ lat, lng }: Station) =>
 
 // Спрощена схема Львова для головної. Справжня карта — на сторінці «Карта станцій»
 export function CityScheme({ stations }: { stations: Station[] }) {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const visible = stations.filter(isInside)
@@ -60,7 +60,7 @@ export function CityScheme({ stations }: { stations: Station[] }) {
             className={`pin pin--${stationState(station)} ${styles.pin}`}
             style={position(station)}
             aria-pressed={station.id === selected?.id}
-            aria-label={`${station.name[language]}. ${t.station.free}: ${countFree(station)} ${t.station.of} ${station.connectors.length}`}
+            aria-label={`${local(station.name)}. ${t.station.free}: ${countFree(station)} ${t.station.of} ${station.connectors.length}`}
             onClick={() => setSelectedId(station.id)}
           >
             {countFree(station)}
@@ -72,7 +72,7 @@ export function CityScheme({ stations }: { stations: Station[] }) {
       {selected && (
         <div className={styles.details} aria-live="polite">
           <div>
-            <p className={styles.name}>{selected.name[language]}</p>
+            <p className={styles.name}>{local(selected.name)}</p>
             <p className="muted">
               {t.station.free} {countFree(selected)} {t.station.of} {selected.connectors.length},{' '}
               {format.price(selected.pricePerKwh)} {t.station.perKwh}

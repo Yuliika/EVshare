@@ -28,14 +28,10 @@
   color: var(--ok-text);
 }
 
-/* Зарядка теж зелена, але кружечок порожній: конектор зайнятий */
+/* Зайнятий конектор */
 .charging {
-  --dot: var(--ok);
-  color: var(--text-muted);
-}
-
-.charging::before {
-  background: transparent;
+  --dot: var(--danger);
+  color: var(--danger-text);
 }
 
 .reserved {
@@ -50,5 +46,10 @@
 
 .fault {
   --dot: var(--danger);
-  color: var(--danger-text);
+  color: var(--text-muted);
+}
+
+/* Порожній кружечок відрізняє несправний конектор від зайнятого */
+.fault::before {
+  background: transparent;
 }

@@ -3,10 +3,11 @@ import { Link, NavLink } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
 import { Logo } from './Logo'
+import { UserMenu } from './UserMenu'
 import styles from './Header.module.css'
 
-// Шапка сайту. Пункти меню залежать від ролі.
-// На вузькому екрані меню ховається за кнопкою
+// Шапка сайту. Пункти меню залежать від ролі. На вузькому екрані меню ховається за кнопкою,
+// а аватарка (або «Увійти» для гостя) видна завжди
 export function Header() {
   const { t } = useSettings()
   const { user, loading } = useAuth()
@@ -19,6 +20,28 @@ export function Header() {
       </a>
       <div className={`container ${styles.row}`}>
         <Logo />
+
+        <nav
+          id="main-menu"
+          aria-label={t.nav.main}
+          className={`${styles.menu} ${open ? styles.menuOpen : ''}`}
+        >
+          {/* NavLink сам позначає посилання на поточну сторінку */}
+          {user?.role === 'owner' && <NavLink to="/owner">{t.pages.owner}</NavLink>}
+          {user?.role === 'admin' && <NavLink to="/admin">{t.pages.admin}</NavLink>}
+          <NavLink to="/map">{t.pages.map}</NavLink>
+          {user?.role === 'driver' && <NavLink to="/bookings">{t.pages.bookings}</NavLink>}
+          <NavLink to="/how-it-works">{t.pages.howItWorks}</NavLink>
+          {/* Хто увійшов, має налаштування в меню під аватаркою */}
+          {!user && <NavLink to="/settings">{t.pages.settings}</NavLink>}
+        </nav>
+
+        {user && <UserMenu user={user} />}
+        {!user && !loading && (
+          <Link to="/login" className="button button--outline">
+            {t.pages.login}
+          </Link>
+        )}
 
         <button
           type="button"
@@ -37,30 +60,6 @@ export function Header() {
             />
           </svg>
         </button>
-
-        <nav
-          id="main-menu"
-          aria-label={t.nav.main}
-          className={`${styles.menu} ${open ? styles.menuOpen : ''}`}
-        >
-          {/* NavLink сам позначає посилання на поточну сторінку */}
-          {user?.role === 'owner' && <NavLink to="/owner">{t.pages.owner}</NavLink>}
-          {user?.role === 'admin' && <NavLink to="/admin">{t.pages.admin}</NavLink>}
-          <NavLink to="/map">{t.pages.map}</NavLink>
-          {user?.role === 'driver' && <NavLink to="/bookings">{t.pages.bookings}</NavLink>}
-          <NavLink to="/how-it-works">{t.pages.howItWorks}</NavLink>
-          <NavLink to="/settings">{t.pages.settings}</NavLink>
-          {user && (
-            <Link to="/profile" className="button button--outline">
-              {t.pages.profile}
-            </Link>
-          )}
-          {!user && !loading && (
-            <Link to="/login" className="button button--outline">
-              {t.pages.login}
-            </Link>
-          )}
-        </nav>
       </div>
     </header>
   )

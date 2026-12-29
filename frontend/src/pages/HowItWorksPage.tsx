@@ -6,7 +6,7 @@ import { useSettings } from '../settings/SettingsContext'
 import { BOOKING_TONE } from './BookingsPage'
 import styles from './HowItWorksPage.module.css'
 
-const STATUSES: BookingStatus[] = ['pending', 'confirmed', 'completed', 'noShow']
+const STATUSES: BookingStatus[] = ['pending', 'requested', 'confirmed', 'completed', 'noShow']
 
 // «Як це працює»: пояснення для водіїв і власників
 export function HowItWorksPage() {

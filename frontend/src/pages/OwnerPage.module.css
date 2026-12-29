@@ -16,26 +16,13 @@
 }
 
 .numbers {
-  text-align: right;
+  text-align: end;
 }
 
-.station details {
+.settings {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid var(--border);
-}
-
-.station summary {
-  color: var(--link);
-  cursor: pointer;
-}
-
-.tariff {
-  display: grid;
-  justify-items: start;
-  gap: 1.25rem;
-  max-width: 32rem;
-  margin-top: 1.25rem;
 }
 
 .payouts {

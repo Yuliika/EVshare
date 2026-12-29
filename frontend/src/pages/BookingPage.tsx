@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Booking, type Station } from '../api'
+import { AccessInfo } from '../components/AccessInfo'
 import { DataState, ErrorText } from '../components/DataState'
 import { SlotPicker, type SlotChoice } from '../components/SlotPicker'
 import { useSettings } from '../settings/SettingsContext'
@@ -16,7 +17,7 @@ import styles from './StationPage.module.css'
 //   2. підтвердити, поки йде таймер.
 // Номер бронювання пишемо в адресу (?booking=...), тому оновлення сторінки не скидає таймер
 export function BookingPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const id = Number(useParams().stationId)
   const [query] = useSearchParams()
   const bookingId = Number(query.get('booking')) || null
@@ -30,8 +31,8 @@ export function BookingPage() {
       {station ? (
         <>
           <p className="lead">
-            <Link to={`/stations/${id}`}>{station.name[language]}</Link>,{' '}
-            {station.address[language]}
+            <Link to={`/stations/${id}`}>{local(station.name)}</Link>,{' '}
+            {local(station.address)}
           </p>
           {bookingId ? (
             <ConfirmStep key={bookingId} bookingId={bookingId} stationId={id} />
@@ -103,9 +104,12 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
   const navigate = useNavigate()
   const now = useNow()
   const { busy, error, run } = useAction()
-  const { data, error: loadError, reload } = useApi(() => api.getBooking(bookingId), [bookingId])
-  const [confirmed, setConfirmed] = useState<Booking | null>(null)
-  const booking = confirmed ?? data
+  // Час від часу перепитуємо: власник міг відповісти на запит
+  const {
+    data: booking,
+    error: loadError,
+    reload,
+  } = useApi(() => api.getBooking(bookingId), [bookingId], 5_000)
 
   const msLeft = booking?.expiresAt ? Date.parse(booking.expiresAt) - now : 0
   // notFound: сервер уже звільнив прострочений слот
@@ -114,6 +118,17 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
     error === 'holdExpired' ||
     (booking?.status === 'pending' && msLeft <= 0)
 
+  // Запит відхилено: сервер скасував бронювання, яке щойно чекало на власника
+  if (loadError === 'notFound' && booking?.status === 'requested') {
+    return (
+      <section className={`card section stack ${styles.panel}`} role="alert">
+        <h2>{t.notifications.codes.requestRejected}</h2>
+        <Link to="/map" className="button">
+          {t.charging.findStation}
+        </Link>
+      </section>
+    )
+  }
   if (expired) {
     return (
       <section className={`card section stack ${styles.panel}`} role="alert">
@@ -133,10 +148,18 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
         <h2>
           {booking.status === 'confirmed'
             ? t.booking.doneTitle
-            : t.booking.status[booking.status]}
+            : booking.status === 'requested'
+              ? t.booking.requestedTitle
+              : t.booking.status[booking.status]}
         </h2>
         <BookingSummary booking={booking} />
-        {booking.status === 'confirmed' && <p className="muted">{t.booking.doneText}</p>}
+        {booking.status === 'requested' && <p>{t.booking.requestedText}</p>}
+        {booking.status === 'confirmed' && (
+          <>
+            <AccessInfo booking={booking} />
+            <p className="muted">{t.booking.doneText}</p>
+          </>
+        )}
         <div className="row">
           {booking.status === 'confirmed' && (
             <Link to={`/charging/${booking.id}`} className="button">
@@ -170,7 +193,12 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
           type="button"
           className="button"
           disabled={busy}
-          onClick={() => run(async () => setConfirmed(await api.confirmBooking(bookingId)))}
+          onClick={() =>
+            run(async () => {
+              await api.confirmBooking(bookingId)
+              await reload()
+            })
+          }
         >
           {t.booking.confirm}
         </button>

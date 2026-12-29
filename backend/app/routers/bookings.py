@@ -7,11 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from .. import clock
-from ..config import HOLD_MINUTES
+from ..config import HOLD_MINUTES, OWNER_ANSWER_MINUTES
 from ..database import Db, lock
 from ..errors import AppError, booking_inactive, not_found
 from ..models import Booking, Station, User
-from ..rules import blocks_slot, build_slots, log
+from ..notifications import notify
+from ..rules import blocks_slot, build_slots, log, no_show_time
 from ..schemas import BookingIn, BookingOut
 from ..security import Driver
 from ..views import booking_view
@@ -70,6 +71,7 @@ def create_booking(data: BookingIn, user: Driver, db: Db) -> BookingOut:
     if own:
         raise AppError(409, "timeOverlap", "На цей час у вас уже є бронювання")
 
+    tariff = station.day(clock.weekday(clock.to_local(start).date()))
     booking = Booking(
         user_id=user.id,
         station=station,
@@ -78,7 +80,10 @@ def create_booking(data: BookingIn, user: Driver, db: Db) -> BookingOut:
         end_time=end,
         status="pending",
         hold_expires_at=now + timedelta(minutes=HOLD_MINUTES),
-        price_per_kwh=station.day(clock.weekday(clock.to_local(start).date())).price_per_kwh,
+        # Ціни фіксуємо зараз: зміна тарифу цього бронювання вже не торкнеться
+        price_per_kwh=tariff.price_per_kwh,
+        session_fee=tariff.session_fee,
+        idle_fee=tariff.idle_fee,
     )
     db.add(booking)
     db.flush()
@@ -108,18 +113,31 @@ def get_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
 
 @router.post("/{booking_id}/confirm")
 def confirm_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
-    """Крок 2: підтвердити, поки не минуло 5 хвилин."""
+    """Крок 2: підтвердити, поки не минуло 5 хвилин.
+
+    Якщо станція працює в ручному режимі, далі відповідь дає власник.
+    """
     booking = db.get(Booking, booking_id)
     if booking:
         # Замок на станцію: в останню мить слот не дістанеться ще й іншому водієві
         lock(db, Station, booking.station_id)
     booking = lock_own(db, booking_id, user)
     # Час перевіряємо й тут: планувальник міг ще не встигнути зняти слот
-    if booking.status != "pending" or booking.hold_expires_at <= clock.now():
+    now = clock.now()
+    if booking.status != "pending" or booking.hold_expires_at <= now:
         raise AppError(409, "holdExpired", "Час на підтвердження минув")
-    booking.status = "confirmed"
-    booking.hold_expires_at = None
-    log(db, "booking_confirmed", booking_id=booking.id, user_id=user.id)
+    if booking.station.booking_mode == "manual":
+        booking.status = "requested"
+        # Відповідь має сенс, лише поки водій ще встигає почати зарядку
+        booking.hold_expires_at = min(
+            now + timedelta(minutes=OWNER_ANSWER_MINUTES), no_show_time(booking)
+        )
+        log(db, "booking_requested", booking_id=booking.id, user_id=user.id)
+    else:
+        booking.status = "confirmed"
+        booking.hold_expires_at = None
+        log(db, "booking_confirmed", booking_id=booking.id, user_id=user.id)
+    notify(db, booking.station.owner, "newRequest", booking)
     db.commit()
     return booking_view(booking)
 
@@ -127,7 +145,7 @@ def confirm_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
 @router.post("/{booking_id}/cancel")
 def cancel_booking(booking_id: int, user: Driver, db: Db) -> BookingOut:
     booking = lock_own(db, booking_id, user)
-    if booking.status not in ("pending", "confirmed") or booking.session:
+    if booking.status not in ("pending", "requested", "confirmed") or booking.session:
         raise booking_inactive()
     booking.status = "cancelled"
     booking.hold_expires_at = None

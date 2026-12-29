@@ -1,3 +1,5 @@
+import { LANGUAGES, type Language } from '../i18n'
+
 // День за місцевим часом у вигляді "2027-01-15"
 export function toDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -18,8 +20,12 @@ export function nextDays(count: number) {
 // Дні тижня з понеділка. Число — як у JavaScript: 0 означає неділю
 export const WEEK = [1, 2, 3, 4, 5, 6, 0]
 
-// Коротка назва дня тижня вибраною мовою: 1 → «пн»
-export function weekdayName(day: number, language: string) {
+// Назва дня тижня вибраною мовою: 1 → «пн» або «понеділок»
+export function weekdayName(
+  day: number,
+  language: Language,
+  weekday: 'short' | 'long' = 'short',
+) {
   // 1 січня 2023 року була неділя, тож від неї відлічуємо
-  return new Date(2023, 0, 1 + day).toLocaleString(language, { weekday: 'short' })
+  return new Date(2023, 0, 1 + day).toLocaleString(LANGUAGES[language].locale, { weekday })
 }

@@ -7,7 +7,7 @@
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 1.25rem;
   min-height: 4.5rem;
 }
 
@@ -15,7 +15,7 @@
 .skip {
   position: absolute;
   top: 0.75rem;
-  left: 1rem;
+  inset-inline-start: 1rem;
   z-index: 20;
   padding: 0.5rem 1rem;
   background: var(--card);
@@ -30,6 +30,7 @@
   display: flex;
   align-items: center;
   gap: 1.75rem;
+  margin-inline-start: auto; /* притискає меню й аватарку до краю */
 }
 
 .menu a:not(:global(.button)) {
@@ -51,7 +52,7 @@
 .toggle {
   display: none;
   padding: 0.625rem;
-  margin-right: -0.625rem;
+  margin-inline-end: -0.625rem;
   border: 0;
   background: none;
   line-height: 0;
@@ -63,11 +64,17 @@
     display: block;
   }
 
+  /* Меню сховане, тож до краю притискаємо те, що йде за логотипом */
+  .row > a:first-child {
+    margin-inline-end: auto;
+  }
+
   .menu {
     display: none;
   }
 
   .menuOpen {
+    margin: 0;
     display: flex;
     flex-direction: column;
     align-items: stretch;

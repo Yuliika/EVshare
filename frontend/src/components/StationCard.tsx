@@ -7,7 +7,7 @@ import styles from './StationCard.module.css'
 
 // Картка станції: назва, адреса, ціна й конектори
 export function StationCard({ station }: { station: Station }) {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
 
   return (
@@ -16,10 +16,10 @@ export function StationCard({ station }: { station: Station }) {
         <div>
           <h3>
             <Link to={`/stations/${station.id}`} className={styles.name}>
-              {station.name[language]}
+              {local(station.name)}
             </Link>
           </h3>
-          <p className="muted">{station.address[language]}</p>
+          <p className="muted">{local(station.address)}</p>
         </div>
         <p className={styles.price}>
           <strong>{format.price(station.pricePerKwh)}</strong> {t.station.perKwh}

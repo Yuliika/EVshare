@@ -10,6 +10,7 @@ from . import clock
 from .config import BOOKING_DAYS_AHEAD, LATE_BOOKING_MINUTES, NO_SHOW_MINUTES, SLOT_MINUTES
 from .database import lock
 from .models import Booking, ChargingSession, EventLog, Station
+from .notifications import notify
 
 type ConnectorKey = tuple[int, int]  # номер станції, номер конектора
 
@@ -17,11 +18,12 @@ type ConnectorKey = tuple[int, int]  # номер станції, номер к�
 def blocks_slot(now: datetime) -> ColumnElement[bool]:
     """Умова SQL «бронювання займає слот».
 
-    Прострочений pending слот уже не займає, навіть якщо планувальник ще не встиг його зняти.
+    requested чекає на відповідь власника. Прострочені pending і requested слот уже не займають,
+    навіть якщо планувальник ще не встиг їх зняти.
     """
     return or_(
         Booking.status == "confirmed",
-        and_(Booking.status == "pending", Booking.hold_expires_at > now),
+        and_(Booking.status.in_(("pending", "requested")), Booking.hold_expires_at > now),
     )
 
 
@@ -139,15 +141,19 @@ def build_slots(
 
 
 def release_expired_holds(db: Session, now: datetime) -> int:
-    """П'ять хвилин минуло без підтвердження — слот знову вільний."""
+    """П'ять хвилин минуло без підтвердження або власник не відповів — слот знову вільний."""
     ids = db.scalars(
-        select(Booking.id).where(Booking.status == "pending", Booking.hold_expires_at <= now)
+        select(Booking.id).where(
+            Booking.status.in_(("pending", "requested")), Booking.hold_expires_at <= now
+        )
     ).all()
     count = 0
     for booking_id in ids:
         booking = lock(db, Booking, booking_id)
         # Перевіряємо ще раз: поки чекали на замок, статус міг змінитися
-        if booking and booking.status == "pending":
+        if booking and booking.status in ("pending", "requested") and booking.hold_expires_at <= now:
+            if booking.status == "requested":
+                notify(db, booking.user, "requestRejected", booking)
             booking.status = "cancelled"
             log(db, "booking_expired", booking_id=booking.id, user_id=booking.user_id)
             count += 1

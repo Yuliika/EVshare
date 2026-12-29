@@ -22,7 +22,7 @@ export function RequireRole({ role }: { role?: Role }) {
     return (
       <MessagePage
         title={t.auth.forbiddenTitle}
-        text={`${t.auth.forbiddenText} ${t.roles[role].toLowerCase()}.`}
+        text={`${t.auth.forbiddenText} ${t.roles[role]}.`}
       />
     )
   }

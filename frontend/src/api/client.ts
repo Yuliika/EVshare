@@ -26,18 +26,23 @@ export function setToken(token: string | null) {
   }
 }
 
+// Повна адреса файлу з сервера, наприклад аватарки
+export const fileUrl = (path: string) => BASE_URL + path
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = getToken()
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // Файл надсилаємо як є, решту даних — у форматі JSON
+  const isFile = body instanceof Blob
+  if (body !== undefined && !isFile) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(`${BASE_URL}/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: isFile ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('serverDown') // сервер не запущено або немає мережі
@@ -57,3 +62,4 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 export const get = <T>(path: string) => send<T>('GET', path)
 export const post = <T>(path: string, body?: unknown) => send<T>('POST', path, body)
 export const put = <T>(path: string, body: unknown) => send<T>('PUT', path, body)
+export const del = <T>(path: string) => send<T>('DELETE', path)

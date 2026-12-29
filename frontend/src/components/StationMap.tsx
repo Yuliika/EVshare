@@ -1,19 +1,21 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import type { Station } from '../api'
+import type { City, Station } from '../api'
+import { CITIES, isNearCity } from '../utils/cities'
 import { useSettings } from '../settings/SettingsContext'
 import { countFree, stationState } from '../utils/stations'
 import { createMap, createPin } from './leaflet'
 
 interface Props {
   stations: Station[]
+  city: City // на якому місті відкрити карту
   selectedId: number | null
   onSelect: (id: number) => void
 }
 
 // Карта зі станціями. Leaflet сам малює всередині <div>, тому керуємо ним через useEffect
-export function StationMap({ stations, selectedId, onSelect }: Props) {
-  const { t, language } = useSettings()
+export function StationMap({ stations, city, selectedId, onSelect }: Props) {
+  const { t, language, local } = useSettings()
   const elementRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -56,15 +58,20 @@ export function StationMap({ stations, selectedId, onSelect }: Props) {
       const element = marker.getElement()
       element?.setAttribute(
         'aria-label',
-        `${station.name[language]}. ${t.station.free}: ${countFree(station)} ${t.station.of} ${station.connectors.length}`,
+        `${local(station.name)}. ${t.station.free}: ${countFree(station)} ${t.station.of} ${station.connectors.length}`,
       )
       if (station.id === focusedId) element?.focus({ preventScroll: true })
     }
 
-    // Першого разу показуємо всі станції одразу
+    // Першого разу показуємо всі станції вибраного міста, а якщо їх немає — саме місто
     if (!fittedRef.current && stations.length) {
-      const points = stations.map((s): L.LatLngTuple => [s.lat, s.lng])
-      mapRef.current!.fitBounds(points, { padding: [45, 45], maxZoom: 14, animate: false })
+      const near = stations.filter((station) => isNearCity(city, station))
+      const points = near.map((s): L.LatLngTuple => [s.lat, s.lng])
+      if (points.length) {
+        mapRef.current!.fitBounds(points, { padding: [45, 45], maxZoom: 14, animate: false })
+      } else {
+        mapRef.current!.setView(CITIES[city], 12, { animate: false })
+      }
       fittedRef.current = true
     }
   }, [stations, selectedId, language])

@@ -6,6 +6,7 @@
 """
 
 import os
+import tempfile
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ from decimal import Decimal
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 32
 os.environ["ALLOW_ADMIN_REGISTRATION"] = "false"
 os.environ["CHARGING_SPEED"] = "60"
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="evshare-test-")  # не чіпаємо справжні аватарки
 
 import bcrypt  # noqa: E402
 import pytest  # noqa: E402
@@ -163,3 +165,33 @@ def book(client, data):
         )
 
     return do_book
+
+
+@pytest.fixture
+def start_charging(client, login, book):
+    """Водій бронює поточний слот і починає зарядку. Повертає його заголовок і зарядку."""
+
+    def do_start():
+        driver = login("driver")
+        booking = book(driver, minutes=0).json()
+        client.post(f"/api/bookings/{booking['id']}/confirm", headers=driver)
+        response = client.post("/api/sessions", headers=driver, json={"bookingId": booking["id"]})
+        assert response.status_code == 201, response.text
+        return driver, response.json()
+
+    return do_start
+
+
+@pytest.fixture
+def station_settings(client, login, data):
+    """Змінює частину налаштувань станції від імені власника."""
+
+    def change(**part):
+        owner = login("owner")
+        stations = client.get("/api/owner/stations", headers=owner).json()
+        current = next(item for item in stations if item["id"] == data["station"])["settings"]
+        return client.put(
+            f"/api/owner/stations/{data['station']}/settings", headers=owner, json=current | part
+        )
+
+    return change

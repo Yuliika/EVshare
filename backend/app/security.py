@@ -1,5 +1,6 @@
 """Паролі, токени входу й перевірка ролей."""
 
+import hashlib
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -31,10 +32,16 @@ def check_password(password: str, password_hash: str) -> bool:
     return len(data) <= 72 and bcrypt.checkpw(data, password_hash.encode())
 
 
+def password_mark(user: User) -> str:
+    """Відбиток поточного пароля. Після зміни пароля він інший, тож старі токени перестають діяти."""
+    return hashlib.sha256(user.password_hash.encode()).hexdigest()[:16]
+
+
 def create_token(user: User) -> str:
     """Токен — підписане посвідчення: хто це й доки воно діє."""
     expires = datetime.now(UTC) + timedelta(minutes=settings.jwt_lifetime_minutes)
-    return jwt.encode({"sub": str(user.id), "exp": expires}, settings.jwt_secret, ALGORITHM)
+    payload = {"sub": str(user.id), "exp": expires, "pwd": password_mark(user)}
+    return jwt.encode(payload, settings.jwt_secret, ALGORITHM)
 
 
 def current_user(
@@ -55,7 +62,7 @@ def current_user(
         user = db.get(User, int(payload["sub"]))
     except (jwt.InvalidTokenError, ValueError):
         raise error from None
-    if not user:
+    if not user or payload.get("pwd") != password_mark(user):
         raise error
     return user
 

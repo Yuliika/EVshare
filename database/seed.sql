@@ -30,6 +30,14 @@ INSERT INTO dbo.users (id, name, email, password_hash, role, battery_kwh) VALUES
   (5, N'Тарас Водій',    N'driver2@evshare.test', @password, 'driver', 50);
 SET IDENTITY_INSERT dbo.users OFF;
 
+-- Авто, баланс і несправжні картки водіїв
+UPDATE dbo.users SET phone = N'+380 67 000 00 01', phone_verified = 1, balance = 500,
+  car_brand = N'Renault', car_model = N'Megane E-Tech', connector_type = 'CCS2', max_power_kw = 130,
+  payment = N'{"autoPay":true,"source":"balance","cards":[{"id":1,"brand":"Visa","last4":"4242"}]}'
+WHERE id = 1;
+UPDATE dbo.users SET car_brand = N'Peugeot', car_model = N'e-208', connector_type = 'CCS2', max_power_kw = 100
+WHERE id = 5;
+
 -- Дев'ять станцій у Львові. Назви й адреси вигадані
 SET IDENTITY_INSERT dbo.charging_stations ON;
 INSERT INTO dbo.charging_stations
@@ -54,14 +62,30 @@ INSERT INTO dbo.charging_stations
    N'[{"number":1,"type":"CCS2","powerKw":100},{"number":2,"type":"Type 2","powerKw":22}]'),
   (7, 2, N'Трамвайне коло', N'Tram Loop',
    N'Франківський район, вул. Мідних Дзвоників, 9', N'Frankivskyi District, 9 Midnykh Dzvonykiv St', 49.81000, 24.01500,
-   N'[{"number":1,"type":"CCS2","powerKw":75},{"number":2,"type":"Type 2","powerKw":11}]'),
+   N'[{"number":1,"type":"CCS2","powerKw":75},{"number":2,"type":"Type 2","powerKw":11},{"number":3,"type":"Type 1","powerKw":7}]'),
   (8, 4, N'Дощовий двір', N'Rainy Yard',
    N'Залізничний район, вул. Синіх Парасоль, 52', N'Zaliznychnyi District, 52 Synikh Parasol St', 49.85000, 23.95500,
-   N'[{"number":1,"type":"CCS2","powerKw":50},{"number":2,"type":"CHAdeMO","powerKw":50}]'),
+   N'[{"number":1,"type":"CCS2","powerKw":50},{"number":2,"type":"CHAdeMO","powerKw":50},{"number":3,"type":"GB/T","powerKw":60}]'),
   (9, 2, N'Сонячний пагорб', N'Sunny Hill',
    N'Личаківський район, вул. Яблуневих Садів, 18', N'Lychakivskyi District, 18 Yablunevykh Sadiv St', 49.82200, 24.09000,
    N'[{"number":1,"type":"CCS2","powerKw":180},{"number":2,"type":"CCS2","powerKw":180}]');
 SET IDENTITY_INSERT dbo.charging_stations OFF;
+
+-- Зручності й правила заїзду
+UPDATE s SET has_parking = x.parking, is_gated = x.gated, is_guarded = x.guarded, booking_mode = x.mode,
+             gate_code = x.code, access_instructions = x.instructions
+FROM dbo.charging_stations AS s
+JOIN (VALUES
+  (1, 1, 0, 1, 'instant', N'',      N''),
+  (2, 1, 1, 1, 'instant', N'2580#', N'Заїзд з двору. Наберіть код на панелі ліворуч від воріт.'),
+  (3, 1, 0, 0, 'instant', N'',      N''),
+  (4, 1, 1, 1, 'manual',  N'4711',  N'Шлагбаум праворуч від головного входу. Після заїзду тримайтеся лівого ряду.'),
+  (5, 0, 0, 0, 'instant', N'',      N''),
+  (6, 1, 1, 0, 'manual',  N'1905',  N'Хвіртка відчинена, код потрібен лише для воріт.'),
+  (7, 0, 0, 0, 'instant', N'',      N''),
+  (8, 1, 1, 0, 'instant', N'0808',  N'Станція в глибині двору, під навісом.'),
+  (9, 1, 0, 1, 'instant', N'',      N'')
+) AS x (id, parking, gated, guarded, mode, code, instructions) ON x.id = s.id;
 
 -- Графік і тариф. Номери днів: 0 - неділя ... 6 - субота
 INSERT INTO dbo.station_schedules_tariffs (station_id, weekday, open_time, close_time, price_per_kwh)
@@ -80,6 +104,12 @@ FROM (VALUES
 CROSS JOIN (VALUES (0), (1), (2), (3), (4), (5), (6)) AS d (weekday)
 WHERE NOT (s.closed_sunday = 1 AND d.weekday = 0)
 ORDER BY s.station_id, d.weekday;
+
+-- На станції 3 вихідні коротші, на станції 1 платний простій, на станції 4 плата за сесію
+UPDATE dbo.station_schedules_tariffs SET open_time = '09:00:00', close_time = '21:00:00'
+WHERE station_id = 3 AND weekday IN (0, 6);
+UPDATE dbo.station_schedules_tariffs SET idle_fee = 2 WHERE station_id = 1;
+UPDATE dbo.station_schedules_tariffs SET session_fee = 10 WHERE station_id = 4;
 
 -- Аварії: дві активні й дві вже усунені. Час записано хвилинами від сьогоднішньої півночі
 -- (1440 хвилин - це доба)
@@ -141,10 +171,10 @@ CROSS APPLY (SELECT DATEADD(HOUR, 24 * f.days_ahead + f.start_hour, @today) AS s
 -- Енергія «випадкова», але однакова під час кожного запуску: від 10 до 40 кВт·год
 INSERT INTO dbo.charging_sessions
   (booking_id, status, started_at, ended_at, battery_kwh, start_percent, end_percent,
-   energy_kwh, duration_minutes, price_per_kwh, total_cost)
+   energy_kwh, duration_minutes, price_per_kwh, total_cost, paid, payment_method)
 SELECT b.id, 'completed', b.start_time, DATEADD(MINUTE, m.minutes, b.start_time),
        60, 20, 20 + e.energy / 60 * 100, e.energy, m.minutes, b.price_per_kwh,
-       ROUND(e.energy * b.price_per_kwh, 2)
+       ROUND(e.energy * b.price_per_kwh, 2), 1, 'balance'
 FROM dbo.bookings AS b
 JOIN dbo.charging_stations AS s ON s.id = b.station_id
 -- Потужність саме того конектора, який заброньовано

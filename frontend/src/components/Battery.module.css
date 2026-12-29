@@ -2,7 +2,7 @@
 .battery {
   position: relative;
   height: 9rem;
-  margin-right: 0.9rem;
+  margin-inline-end: 0.9rem;
   padding: 0.5rem;
   border: 3px solid var(--control-border);
   border-radius: 18px;
@@ -12,11 +12,12 @@
   content: '';
   position: absolute;
   top: 50%;
-  right: -0.9rem;
+  inset-inline-end: -0.9rem;
   width: 0.6rem;
   height: 3rem;
   transform: translateY(-50%);
-  border-radius: 0 6px 6px 0;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
   background: var(--control-border);
 }
 
@@ -35,7 +36,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.45) 50%, transparent 80%);
+  background: linear-gradient(100deg, transparent 20%, var(--shine) 50%, transparent 80%);
   animation: flow 1.8s linear infinite;
 }
 

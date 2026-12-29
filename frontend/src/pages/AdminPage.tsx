@@ -12,7 +12,7 @@ import styles from './AdminPage.module.css'
 
 // Панель адміністратора: головні числа, аварії, графіки, усі станції
 export default function AdminPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
   const { busy, error: actionError, run } = useAction()
   const { data, error, reload } = useApi(() => api.getAdminOverview(), [], 15_000)
@@ -67,7 +67,7 @@ export default function AdminPage() {
             <tbody>
               {incidents.map((item) => (
                 <tr key={item.id}>
-                  <td data-label={t.common.station}>{item.station.name[language]}</td>
+                  <td data-label={t.common.station}>{local(item.station.name)}</td>
                   <td data-label={t.common.connector}>
                     {item.connector.type}, №{item.connector.id}
                   </td>
@@ -141,7 +141,7 @@ export default function AdminPage() {
             {stations.map((station) => (
               <tr key={station.id}>
                 <td data-label={t.common.station}>
-                  <Link to={`/stations/${station.id}`}>{station.name[language]}</Link>
+                  <Link to={`/stations/${station.id}`}>{local(station.name)}</Link>
                 </td>
                 <td data-label={t.admin.owner}>{station.ownerName}</td>
                 <td data-label={t.common.status}>
@@ -161,7 +161,7 @@ export default function AdminPage() {
             title={t.admin.stationsChart}
             note={t.admin.stationsChartNote}
             labelTitle={t.common.station}
-            items={stations.map((s) => ({ id: s.id, label: s.name[language], value: s.revenue }))}
+            items={stations.map((s) => ({ id: s.id, label: local(s.name), value: s.revenue }))}
             format={whole}
           />
         </div>

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { Footer } from './Footer'
 import { Header } from './Header'
+import { Notifications } from './Notifications'
 
 // Спільний каркас: шапка, вміст поточної сторінки (Outlet) і підвал
 export function Layout() {
@@ -19,6 +20,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <Notifications />
     </>
   )
 }

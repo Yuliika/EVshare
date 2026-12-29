@@ -12,7 +12,7 @@ export function ConnectorList({ connectors }: { connectors: Connector[] }) {
       {connectors.map((connector) => (
         <li key={connector.id} className={styles.item}>
           <span>
-            {connector.type}{' '}
+            <bdi>{connector.type}</bdi>{' '}
             <span className="muted">
               {connector.powerKw} {t.station.kw}
             </span>

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { api, CONNECTOR_TYPES, type ConnectorType } from '../api'
+import { AMENITIES, api, CONNECTOR_TYPES, type Amenity, type ConnectorType, type User } from '../api'
+import { useAuth } from '../auth/AuthContext'
 import { DataState } from '../components/DataState'
 import { StationCard } from '../components/StationCard'
 import { StationMap } from '../components/StationMap'
 import { useSettings } from '../settings/SettingsContext'
+import { isNearCity } from '../utils/cities'
 import { countFree } from '../utils/stations'
 import { useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
@@ -16,16 +18,31 @@ const NO_FILTERS = {
   power: 0,
   maxPrice: null as number | null, // null — будь-яка ціна
   freeOnly: false,
+  amenities: [] as Amenity[],
+}
+
+// Водієві одразу підставляємо фільтри з його налаштувань
+function defaultFilters(user: User | null): typeof NO_FILTERS {
+  if (user?.role !== 'driver') return NO_FILTERS
+  return {
+    ...NO_FILTERS,
+    type: user.connectorType ?? '',
+    amenities: AMENITIES.filter((item) => user.defaultFilters[item]),
+  }
 }
 
 // Карта станцій: фільтри, список і карта
 export default function MapPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
   const { data, error, reload } = useApi(() => api.getStations(), [], 30_000)
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const { user } = useAuth()
+  const [changed, setChanged] = useState<typeof NO_FILTERS | null>(null)
+  // Поки фільтрів не чіпали, діють ті, що за замовчуванням
+  const filters = useMemo(() => changed ?? defaultFilters(user), [changed, user])
+  const city = user?.city ?? 'lviv'
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const change = (part: Partial<typeof NO_FILTERS>) => setFilters({ ...filters, ...part })
+  const change = (part: Partial<typeof NO_FILTERS>) => setChanged({ ...filters, ...part })
 
   const all = data ?? []
   const prices = all.map((station) => station.pricePerKwh)
@@ -38,6 +55,7 @@ export default function MapPage() {
       (data ?? []).filter(
         (station) =>
           station.pricePerKwh <= (filters.maxPrice ?? Infinity) &&
+          filters.amenities.every((item) => station.amenities[item]) &&
           // Усі умови має виконувати один і той самий конектор
           station.connectors.some(
             (connector) =>
@@ -109,7 +127,24 @@ export default function MapPage() {
           {t.map.freeOnly}
         </label>
 
-        <button type="button" className="button button--outline" onClick={() => setFilters(NO_FILTERS)}>
+        {AMENITIES.map((item) => (
+          <label key={item} className="check">
+            <input
+              type="checkbox"
+              checked={filters.amenities.includes(item)}
+              onChange={(event) =>
+                change({
+                  amenities: event.target.checked
+                    ? [...filters.amenities, item]
+                    : filters.amenities.filter((other) => other !== item),
+                })
+              }
+            />
+            {t.amenities[item]}
+          </label>
+        ))}
+
+        <button type="button" className="button button--outline" onClick={() => setChanged(NO_FILTERS)}>
           {t.map.reset}
         </button>
       </div>
@@ -121,6 +156,9 @@ export default function MapPage() {
 
       <div className={styles.layout}>
         <div className={styles.list}>
+          {data && !data.some((station) => isNearCity(city, station)) && (
+            <p>{t.map.emptyCity}</p>
+          )}
           {data && stations.length === 0 && <p>{t.map.empty}</p>}
           {stations.map((station) => (
             <div key={station.id} className={station.id === selectedId ? styles.selected : ''}>
@@ -131,13 +169,20 @@ export default function MapPage() {
 
         <div className={styles.mapColumn}>
           <div className={styles.mapBox}>
-            <StationMap stations={stations} selectedId={selectedId} onSelect={setSelectedId} />
+            {/* key: коли користувач завантажився і його місто інше, карта відкривається наново */}
+            <StationMap
+              key={city}
+              stations={stations}
+              city={city}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
           </div>
           <div className={`card ${styles.details}`} aria-live="polite">
             {selected ? (
               <>
                 <div>
-                  <h3>{selected.name[language]}</h3>
+                  <h3>{local(selected.name)}</h3>
                   <p className="muted">
                     {t.station.free} {countFree(selected)} {t.station.of}{' '}
                     {selected.connectors.length}, {format.price(selected.pricePerKwh)}{' '}

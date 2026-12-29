@@ -6,7 +6,8 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):
@@ -26,6 +27,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     allow_admin_registration: bool = False
     charging_speed: float = Field(default=60, gt=0)
+    upload_dir: Path = BACKEND_DIR / "uploads"  # тут лежать аватарки
 
     @property
     def database_url(self) -> URL:
@@ -56,3 +58,9 @@ EARLY_START_MINUTES = 15  # за скільки хвилин до слота в�
 LATE_BOOKING_MINUTES = 10  # поточний слот можна забронювати лише в перші хвилини
 BOOKING_DAYS_AHEAD = 14  # наскільки наперед можна бронювати
 SERVICE_FEE_PERCENT = 10  # комісія сервісу
+OWNER_ANSWER_MINUTES = 30  # скільки власник може думати над запитом
+IDLE_FREE_MINUTES = 10  # перші хвилини простою після повної зарядки безкоштовні
+IDLE_MAX_MINUTES = 60  # далі зарядка завершується сама, щоб рахунок не ріс без кінця
+SLOT_WARNING_MINUTES = 10  # за скільки хвилин до кінця слота попередити водія
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+PHONE_CODE_MINUTES = 10  # скільки діє код підтвердження телефону

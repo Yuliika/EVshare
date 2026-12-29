@@ -8,11 +8,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from .config import settings
 from .errors import AppError
-from .routers import admin, auth, bookings, owner, sessions, stations
+from .routers import account, admin, auth, bookings, owner, payments, sessions, stations
 from .scheduler import create_scheduler
 
 logger = logging.getLogger("uvicorn.error")
@@ -33,7 +34,7 @@ app = FastAPI(title="EVshare API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -61,8 +62,12 @@ def handle_database_error(request: Request, error: InterfaceError | OperationalE
     return error_response(503, "serverDown", "База даних не відповідає")
 
 
-for module in (auth, stations, bookings, sessions, owner, admin):
+for module in (auth, account, stations, bookings, sessions, payments, owner, admin):
     app.include_router(module.router, prefix="/api")
+
+# Аватарки віддаємо як звичайні файли: /uploads/назва.png
+settings.upload_dir.mkdir(exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 
 @app.get("/api/health", tags=["Сервер"])

@@ -1,0 +1,43 @@
+.list {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 50;
+  display: grid;
+  gap: 0.6rem;
+  width: min(24rem, 100% - 2rem);
+  pointer-events: none; /* порожнє місце не заважає натискати на сторінку */
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-inline-start: 4px solid var(--accent-2);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.channel {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.close {
+  align-self: start;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--border);
+}

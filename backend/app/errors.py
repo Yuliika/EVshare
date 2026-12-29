@@ -20,5 +20,9 @@ def invalid_data(message: str = "Неправильні дані") -> AppError:
     return AppError(422, "invalidData", message)
 
 
+def bad_image() -> AppError:
+    return AppError(422, "badImage", "Потрібне зображення JPG, PNG або WebP")
+
+
 def booking_inactive() -> AppError:
     return AppError(409, "bookingInactive", "Бронювання вже не діє")

@@ -2,13 +2,25 @@
 //   import { api } from '../api'
 //   const stations = await api.getStations()
 // Самі дані надсилає сервер FastAPI (папка backend), запити до нього — у client.ts
+import * as account from './account'
 import * as admin from './admin'
 import * as auth from './auth'
 import * as bookings from './bookings'
 import * as owner from './owner'
+import * as payments from './payments'
 import * as sessions from './sessions'
 import * as stations from './stations'
 
-export const api = { ...auth, ...stations, ...bookings, ...sessions, ...owner, ...admin }
+export const api = {
+  ...auth,
+  ...account,
+  ...payments,
+  ...stations,
+  ...bookings,
+  ...sessions,
+  ...owner,
+  ...admin,
+}
+export { fileUrl } from './client'
 
 export * from './types'

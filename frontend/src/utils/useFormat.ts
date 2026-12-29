@@ -1,9 +1,10 @@
+import { LANGUAGES } from '../i18n'
 import { useSettings } from '../settings/SettingsContext'
 
 // Числа, гроші й дати у звичному для вибраної мови вигляді
 export function useFormat() {
   const { language, t } = useSettings()
-  const locale = language === 'uk' ? 'uk-UA' : 'en-GB'
+  const { locale } = LANGUAGES[language]
 
   const number = (value: number, digits = 0) =>
     value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })

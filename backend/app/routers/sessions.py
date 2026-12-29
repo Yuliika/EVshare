@@ -8,11 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from .. import clock
-from ..charging import finish_session, read_now, save_meter_value
+from ..charging import charge_driver, finish_session, read_now, save_meter_value
 from ..config import EARLY_START_MINUTES
 from ..database import Db, lock
 from ..errors import AppError, booking_inactive, not_found
-from ..models import Booking, ChargingSession, Station, User
+from ..models import Booking, ChargingSession, Station, Transaction, User
+from ..notifications import notify
 from ..rules import connector_statuses, log, no_show_time
 from ..schemas import SessionIn, SessionOut
 from ..security import Driver
@@ -47,6 +48,11 @@ def start_session(data: SessionIn, user: Driver, db: Db) -> SessionOut:
     if statuses[station.id, booking.connector_number] != "free":
         raise AppError(409, "connectorBusy", "Конектор зараз недоступний")
 
+    # Потужність обмежують конектор, власник станції та саме авто. Записуємо її в зарядку,
+    # щоб зміна налаштувань посеред зарядки не переписала вже пораховане
+    power = min(
+        station.power(station.connector(booking.connector_number)), float(user.max_power_kw or 1000)
+    )
     session = ChargingSession(
         booking=booking,
         status="active",
@@ -54,6 +60,8 @@ def start_session(data: SessionIn, user: Driver, db: Db) -> SessionOut:
         battery_kwh=user.battery_kwh,
         start_percent=random.randint(18, 32),  # нібито стільки заряду показало авто
         price_per_kwh=booking.price_per_kwh,
+        max_power_kw=round(power, 1),
+        session_fee=booking.session_fee,
     )
     db.add(session)
     db.flush()
@@ -66,6 +74,7 @@ def start_session(data: SessionIn, user: Driver, db: Db) -> SessionOut:
         station_id=station.id,
         connector_number=booking.connector_number,
     )
+    notify(db, station.owner, "carConnected", booking)
     db.commit()
     return session_view(session, now)
 
@@ -98,6 +107,7 @@ def get_session(session_id: int, user: Driver, db: Db) -> SessionOut:
 
 @router.post("/{session_id}/stop")
 def stop_session(session_id: int, user: Driver, db: Db) -> SessionOut:
+    lock(db, User, user.id)  # зупинка може списати гроші з балансу
     session = lock(db, ChargingSession, session_id)
     if not session or session.booking.user_id != user.id:
         raise not_found()
@@ -107,3 +117,26 @@ def stop_session(session_id: int, user: Driver, db: Db) -> SessionOut:
         finish_session(db, session, now)
         db.commit()
     return session_view(session, now)
+
+
+@router.post("/{session_id}/pay")
+def pay_session(session_id: int, user: Driver, db: Db) -> SessionOut:
+    """Оплатити зарядку вручну: коли автосписання вимкнене або на балансі бракувало грошей."""
+    user = lock(db, User, user.id)
+    session = db.get(ChargingSession, session_id, populate_existing=True)
+    if not session or session.booking.user_id != user.id or session.status == "active":
+        raise not_found()
+    if not session.paid:  # друге натискання не спише гроші вдруге
+        method = charge_driver(user, session.total_cost)
+        if not method:
+            raise AppError(409, "notEnoughMoney", "На балансі недостатньо грошей")
+        session.paid = True
+        session.payment_method = method
+        payment = db.scalar(
+            select(Transaction).where(
+                Transaction.session_id == session.id, Transaction.type == "payment"
+            )
+        )
+        payment.status = "completed"
+        db.commit()
+    return session_view(session, clock.now())

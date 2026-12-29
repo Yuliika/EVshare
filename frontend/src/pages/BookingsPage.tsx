@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Booking, type BookingStatus, type Session } from '../api'
 import { DataState, ErrorText } from '../components/DataState'
+import { PayButton } from '../components/PayButton'
 import { ReceiptDialog } from '../components/Receipt'
 import { StatusBadge, type Tone } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
@@ -10,6 +11,7 @@ import { useFormat } from '../utils/useFormat'
 
 export const BOOKING_TONE: Record<BookingStatus, Tone> = {
   pending: 'warn',
+  requested: 'warn',
   confirmed: 'ok',
   completed: 'muted',
   noShow: 'danger',
@@ -17,7 +19,7 @@ export const BOOKING_TONE: Record<BookingStatus, Tone> = {
 
 // Мої бронювання й історія зарядок
 export function BookingsPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
   const { busy, error: actionError, run } = useAction()
   const [receipt, setReceipt] = useState<Session | null>(null)
@@ -44,12 +46,14 @@ export function BookingsPage() {
         </Link>
       )
     }
-    if (booking.status !== 'confirmed') return null
+    if (booking.status !== 'confirmed' && booking.status !== 'requested') return null
     return (
       <div className="row">
-        <Link to={`/charging/${booking.id}`} className="button">
-          {t.bookings.charge}
-        </Link>
+        {booking.status === 'confirmed' && (
+          <Link to={`/charging/${booking.id}`} className="button">
+            {t.bookings.charge}
+          </Link>
+        )}
         {!booking.sessionId && (
           <button
             type="button"
@@ -101,7 +105,7 @@ export function BookingsPage() {
                       </td>
                       <td data-label={t.common.station}>
                         <Link to={`/stations/${booking.station.id}`}>
-                          {booking.station.name[language]}
+                          {local(booking.station.name)}
                         </Link>
                       </td>
                       <td data-label={t.common.connector}>
@@ -140,7 +144,7 @@ export function BookingsPage() {
                   {data.sessions.map((session) => (
                     <tr key={session.id}>
                       <td data-label={t.common.date}>{format.dateTime(session.startedAt)}</td>
-                      <td data-label={t.common.station}>{session.station.name[language]}</td>
+                      <td data-label={t.common.station}>{local(session.station.name)}</td>
                       <td data-label={t.common.duration}>
                         {session.minutes} {t.common.min}
                       </td>
@@ -150,13 +154,16 @@ export function BookingsPage() {
                         {session.active ? (
                           <StatusBadge tone="ok">{t.bookings.active}</StatusBadge>
                         ) : (
-                          <button
-                            type="button"
-                            className="button button--outline"
-                            onClick={() => setReceipt(session)}
-                          >
-                            {t.bookings.receipt}
-                          </button>
+                          <div className="row">
+                            <button
+                              type="button"
+                              className="button button--outline"
+                              onClick={() => setReceipt(session)}
+                            >
+                              {t.bookings.receipt}
+                            </button>
+                            {!session.paid && <PayButton session={session} onPaid={reload} />}
+                          </div>
                         )}
                       </td>
                     </tr>

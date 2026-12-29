@@ -56,9 +56,11 @@ def me(user: CurrentUser) -> UserOut:
 
 @router.put("/me")
 def update_profile(data: ProfileIn, user: CurrentUser, db: Db) -> UserOut:
-    user.name = data.name
-    user.phone = data.phone
-    user.battery_kwh = round(data.battery_kwh, 1)
+    if "phone" in data.model_fields_set and data.phone != user.phone:
+        user.phone_verified = False  # новий номер треба підтвердити знову
+        user.phone_code = None
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(user, field, round(value, 1) if isinstance(value, float) else value)
     db.commit()
     db.refresh(user)
     return UserOut.model_validate(user)

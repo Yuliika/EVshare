@@ -6,17 +6,32 @@ import styles from './Receipt.module.css'
 
 // Рядки чека. Показуємо і в окремому вікні, і після завершення зарядки
 export function ReceiptRows({ session }: { session: Session }) {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const format = useFormat()
 
   const rows: [string, string][] = [
-    [t.common.station, `${session.station.name[language]}, ${session.station.address[language]}`],
+    [t.common.station, `${local(session.station.name)}, ${local(session.station.address)}`],
     [t.common.connector, `${session.connector.type}, ${session.connector.powerKw} ${t.station.kw}`],
     [t.common.date, format.dateTime(session.startedAt)],
     [t.common.duration, `${session.minutes} ${t.common.min}`],
     [t.common.energy, format.energy(session.energyKwh)],
     [t.common.price, `${format.price(session.pricePerKwh)} ${t.station.perKwh}`],
   ]
+  if (session.sessionFee > 0) rows.push([t.receipt.sessionFee, format.money(session.sessionFee)])
+  if (session.idleCost > 0) {
+    rows.push([
+      t.receipt.idle,
+      `${session.idleMinutes} ${t.common.min}, ${format.money(session.idleCost)}`,
+    ])
+  }
+  if (!session.active) {
+    const method =
+      session.paymentMethod === 'balance' ? t.receipt.fromBalance : session.paymentMethod
+    rows.push([
+      t.receipt.payment,
+      session.paid ? [t.payment.paid, method].filter(Boolean).join(', ') : t.payment.unpaid,
+    ])
+  }
 
   return (
     <dl className={styles.rows}>

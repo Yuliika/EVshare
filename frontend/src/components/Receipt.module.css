@@ -8,7 +8,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: var(--shade);
 }
 
 .rows {
@@ -29,7 +29,7 @@
 
 .row dd {
   margin: 0;
-  text-align: right;
+  text-align: end;
 }
 
 .total {
@@ -54,12 +54,12 @@
     position: absolute;
     inset: 0 auto auto 0;
     border: 0;
-    background: #fff;
-    color: #000;
+    background: var(--print-bg);
+    color: var(--print-text);
   }
 
   .row dt {
-    color: #333;
+    color: var(--print-muted);
   }
 
   .buttons {

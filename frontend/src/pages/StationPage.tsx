@@ -16,7 +16,7 @@ export const firstConnector = (station: Station) =>
 
 // Сторінка станції
 export function StationPage() {
-  const { t, language } = useSettings()
+  const { t, local } = useSettings()
   const { user } = useAuth()
   const navigate = useNavigate()
   const id = Number(useParams().stationId)
@@ -44,10 +44,10 @@ export function StationPage() {
 
   return (
     <div className="container page">
-      <title>{`EVshare: ${station.name[language]}`}</title>
+      <title>{`EVshare: ${local(station.name)}`}</title>
       <Link to="/map">{t.stationPage.backToMap}</Link>
-      <h1>{station.name[language]}</h1>
-      <p className="lead">{station.address[language]}</p>
+      <h1>{local(station.name)}</h1>
+      <p className="lead">{local(station.address)}</p>
 
       <div className={styles.layout}>
         <section className={`card ${styles.panel}`}>
@@ -63,6 +63,9 @@ export function StationPage() {
               </>
             ) : (
               <p className="muted">{t.stationPage.driversOnly}</p>
+            )}
+            {canBook && station.bookingMode === 'manual' && (
+              <p className="muted">{t.stationPage.manualNote}</p>
             )}
           </div>
         </section>

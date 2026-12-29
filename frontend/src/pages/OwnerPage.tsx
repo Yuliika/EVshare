@@ -1,19 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, type OwnerStation } from '../api'
+import { api, type BookingRequest, type OwnerStation } from '../api'
 import { DataState, ErrorText } from '../components/DataState'
 import { ScheduleText } from '../components/ScheduleText'
 import { StationForm } from '../components/StationForm'
 import { StatTiles } from '../components/StatTiles'
 import { StationStateBadge } from '../components/StationStateBadge'
 import { StatusBadge } from '../components/StatusBadge'
-import { TariffFields, type Tariff } from '../components/TariffFields'
 import { useSettings } from '../settings/SettingsContext'
 import { useAction, useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
 import styles from './OwnerPage.module.css'
 
-// Кабінет власника: гроші, станції, виплати
+// Кабінет власника: гроші, запити водіїв, станції, виплати
 export default function OwnerPage() {
   const { t } = useSettings()
   const format = useFormat()
@@ -21,9 +20,13 @@ export default function OwnerPage() {
   const [created, setCreated] = useState(false)
   const payout = useAction()
   const { data, error, reload } = useApi(
-    async () => ({ stations: await api.getMyStations(), earnings: await api.getEarnings() }),
+    async () => ({
+      stations: await api.getMyStations(),
+      earnings: await api.getEarnings(),
+      requests: await api.getRequests(),
+    }),
     [],
-    30_000,
+    10_000,
   )
 
   if (!data) {
@@ -34,7 +37,8 @@ export default function OwnerPage() {
     )
   }
 
-  const { stations, earnings } = data
+  const { stations, earnings, requests } = data
+  const hasManual = stations.some((station) => station.bookingMode === 'manual')
   return (
     <div className="container page">
       <title>{`EVshare: ${t.pages.owner}`}</title>
@@ -47,6 +51,8 @@ export default function OwnerPage() {
         ]}
       />
 
+      {(hasManual || requests.length > 0) && <Requests items={requests} onAnswered={reload} />}
+
       <section className="section">
         <h2>{t.owner.myStations}</h2>
         {created && (
@@ -57,7 +63,7 @@ export default function OwnerPage() {
         <div className={styles.stations}>
           {stations.length === 0 && <p>{t.owner.noStations}</p>}
           {stations.map((station) => (
-            <StationRow key={station.id} station={station} onSaved={reload} />
+            <StationRow key={station.id} station={station} />
           ))}
         </div>
         {adding ? (
@@ -132,37 +138,87 @@ export default function OwnerPage() {
   )
 }
 
-// Одна станція зі схованою формою графіка й тарифу
-function StationRow({ station, onSaved }: { station: OwnerStation; onSaved: () => Promise<void> }) {
-  const { t, language } = useSettings()
+// Запити на станції з ручним підтвердженням
+function Requests({
+  items,
+  onAnswered,
+}: {
+  items: BookingRequest[]
+  onAnswered: () => Promise<void>
+}) {
+  const { t, local } = useSettings()
   const format = useFormat()
   const { busy, error, run } = useAction()
-  const [saved, setSaved] = useState(false)
-  const [tariff, setTariff] = useState<Tariff>({
-    price: String(station.pricePerKwh),
-    schedule: station.schedule,
-  })
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    setSaved(false)
+  const answer = (id: number, approve: boolean) =>
     run(async () => {
-      await api.updateTariff(station.id, Number(tariff.price), tariff.schedule)
-      await onSaved()
-      setSaved(true)
+      try {
+        await api.answerRequest(id, approve)
+      } finally {
+        await onAnswered() // навіть після помилки: запит міг уже стати неактуальним
+      }
     })
-  }
+
+  return (
+    <section className="section">
+      <h2>{t.requests.title}</h2>
+      <ErrorText code={error} />
+      {items.length === 0 ? (
+        <p className="muted">{t.requests.empty}</p>
+      ) : (
+        <div className={styles.stations}>
+          {items.map((item) => (
+            <article key={item.id} className={`card ${styles.station} ${styles.top}`}>
+              <div>
+                <h3>
+                  {format.dateTime(item.start)}–{format.time(item.end)}
+                </h3>
+                <p>
+                  {local(item.station.name)}, {item.connector.type}, {item.connector.powerKw}{' '}
+                  {t.station.kw}
+                </p>
+                <p className="muted">
+                  {t.roles.driver}: {[item.driverName, item.car].filter(Boolean).join(', ')}
+                </p>
+                <StatusBadge tone="warn">
+                  {t.requests.answerBefore} {format.time(item.expiresAt)}
+                </StatusBadge>
+              </div>
+              <div className="row">
+                <button className="button" disabled={busy} onClick={() => answer(item.id, true)}>
+                  {t.requests.approve}
+                </button>
+                <button
+                  className="button button--danger"
+                  disabled={busy}
+                  onClick={() => answer(item.id, false)}
+                >
+                  {t.requests.reject}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// Одна станція. Тариф, графік і доступ змінюються в налаштуваннях
+function StationRow({ station }: { station: OwnerStation }) {
+  const { t, local } = useSettings()
+  const format = useFormat()
 
   return (
     <article className={`card ${styles.station}`}>
       <div className={styles.top}>
         <div>
           <h3>
-            <Link to={`/stations/${station.id}`}>{station.name[language]}</Link>
+            <Link to={`/stations/${station.id}`}>{local(station.name)}</Link>
           </h3>
-          <p className="muted">{station.address[language]}</p>
+          <p className="muted">{local(station.address)}</p>
           <p>
-            <ScheduleText schedule={station.schedule} />
+            <ScheduleText hours={station.hours} />
           </p>
           <StationStateBadge station={station} />
         </div>
@@ -179,25 +235,9 @@ function StationRow({ station, onSaved }: { station: OwnerStation; onSaved: () =
         </div>
       </div>
 
-      <details>
-        <summary>{t.owner.editTariff}</summary>
-        <form className={styles.tariff} onSubmit={submit}>
-          <TariffFields
-            value={tariff}
-            onChange={(value) => {
-              setTariff(value)
-              setSaved(false)
-            }}
-          />
-          <ErrorText code={error} />
-          <div className="row">
-            <button className="button" disabled={busy}>
-              {t.common.save}
-            </button>
-            <span role="status">{saved && <StatusBadge tone="ok">{t.common.saved}</StatusBadge>}</span>
-          </div>
-        </form>
-      </details>
+      <p className={styles.settings}>
+        <Link to={`/settings?section=stations&station=${station.id}`}>{t.stationSettings.open}</Link>
+      </p>
     </article>
   )
 }

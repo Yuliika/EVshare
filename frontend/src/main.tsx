@@ -4,14 +4,16 @@ import { BrowserRouter } from 'react-router'
 import '@fontsource-variable/onest'
 import './styles/themes.css'
 import './styles/global.css'
-import { SettingsProvider } from './settings/SettingsContext'
+import { loadSavedLanguage, SettingsProvider } from './settings/SettingsContext'
 import { AuthProvider } from './auth/AuthContext'
 import { App } from './App'
 
-// Точка входу: вставляє сайт у <div id="root"> з index.html
+// Точка входу: завантажує словник і вставляє сайт у <div id="root"> з index.html
+const words = await loadSavedLanguage()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <SettingsProvider>
+    <SettingsProvider initial={words}>
       <AuthProvider>
         <BrowserRouter>
           <App />

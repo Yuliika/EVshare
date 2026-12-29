@@ -14,6 +14,11 @@ export function stopSession(id: number): Promise<Session> {
   return post(`/sessions/${id}/stop`)
 }
 
+// Оплатити вручну: тим способом, який вибрано в налаштуваннях
+export function paySession(id: number): Promise<Session> {
+  return post(`/sessions/${id}/pay`)
+}
+
 // Стежить за зарядкою: щосекунди питає сервер і передає свіжі дані в onUpdate.
 // Повертає функцію, яка припиняє стеження
 export function watchSession(

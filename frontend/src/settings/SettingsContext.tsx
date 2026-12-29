@@ -1,15 +1,14 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { uk, type Dictionary } from '../i18n/uk'
-import { en } from '../i18n/en'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { LocalText } from '../api'
+import { LANGUAGE_CODES, LANGUAGES, loadDictionary, type Dictionary, type Language } from '../i18n'
 
-// Доступні теми й мови. Перша у списку — за замовчуванням
-export const THEMES = ['dark', 'light', 'night'] as const
-export const LANGUAGES = ['uk', 'en'] as const
-
+// Доступні теми. Перша — за замовчуванням: auto бере темну чи світлу з налаштувань системи
+export const THEMES = ['auto', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
-export type Language = (typeof LANGUAGES)[number]
 
-const dictionaries: Record<Language, Dictionary> = { uk, en }
+// Ключі в пам'яті браузера. THEME_KEY має збігатися з index.html
+const THEME_KEY = 'evshare-theme-mode'
+const LANGUAGE_KEY = 'evshare-language'
 
 // Читає вибір із пам'яті браузера. Якщо там порожньо або щось чуже — бере перший варіант
 function load<T extends string>(key: string, allowed: readonly T[]): T {
@@ -29,34 +28,70 @@ function save(key: string, value: string) {
   }
 }
 
-interface Settings {
+interface Words {
+  language: Language
+  t: Dictionary
+}
+
+// Словник потрібен ще до першого малювання сторінки, тому main.tsx чекає на цю функцію
+export async function loadSavedLanguage(): Promise<Words> {
+  const language = load(LANGUAGE_KEY, LANGUAGE_CODES)
+  return { language, t: await loadDictionary(language) }
+}
+
+interface Settings extends Words {
   theme: Theme
   setTheme: (theme: Theme) => void
-  language: Language
   setLanguage: (language: Language) => void
-  t: Dictionary // написи поточною мовою
+  local: (text: LocalText) => string // назва станції поточною мовою
 }
 
 const SettingsContext = createContext<Settings | null>(null)
 
-// Обгортка навколо всього сайту: зберігає тему й мову та роздає їх сторінкам
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState(() => load('evshare-theme', THEMES))
-  const [language, setLanguage] = useState(() => load('evshare-language', LANGUAGES))
+// Обгортка навколо всього сайту: зберігає тему й мову та роздає їх сторінкам.
+// Для тих, хто увійшов, вибір ще й записується на сервер (див. AuthContext і SettingsPage)
+export function SettingsProvider({ initial, children }: { initial: Words; children: ReactNode }) {
+  const [theme, setTheme] = useState(() => load(THEME_KEY, THEMES))
+  const [words, setWords] = useState(initial)
+  const wanted = useRef(initial.language)
 
   // Атрибут data-theme на <html> вмикає потрібний набір кольорів із themes.css
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    save('evshare-theme', theme)
+    save(THEME_KEY, theme)
+    const system = matchMedia('(prefers-color-scheme: light)')
+    const apply = () => {
+      const light = theme === 'light' || (theme === 'auto' && system.matches)
+      document.documentElement.dataset.theme = light ? 'light' : 'dark'
+    }
+    apply()
+    // Система може змінити тему сама, наприклад увечері
+    system.addEventListener('change', apply)
+    return () => system.removeEventListener('change', apply)
   }, [theme])
 
   useEffect(() => {
-    document.documentElement.lang = language
-    save('evshare-language', language)
-  }, [language])
+    document.documentElement.lang = words.language
+    // Арабською пишуть справа наліво: dir перевертає всю сторінку
+    document.documentElement.dir = LANGUAGES[words.language].rtl ? 'rtl' : 'ltr'
+    save(LANGUAGE_KEY, words.language)
+  }, [words.language])
+
+  async function setLanguage(language: Language) {
+    wanted.current = language
+    try {
+      const t = await loadDictionary(language)
+      // Поки файл завантажувався, могли вибрати вже іншу мову
+      if (wanted.current === language) setWords({ language, t })
+    } catch (error) {
+      console.error(error) // немає зв'язку: лишаємо попередню мову
+    }
+  }
+
+  // Станції мають назви українською та латинкою; для решти мов беремо латинку
+  const local = (text: LocalText) => (words.language === 'uk' ? text.uk : text.en)
 
   return (
-    <SettingsContext value={{ theme, setTheme, language, setLanguage, t: dictionaries[language] }}>
+    <SettingsContext value={{ theme, setTheme, ...words, setLanguage, local }}>
       {children}
     </SettingsContext>
   )

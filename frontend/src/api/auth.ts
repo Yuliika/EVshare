@@ -1,6 +1,6 @@
 // Вхід, реєстрація, профіль
 import { get, getToken, post, put, setToken } from './client'
-import type { Role, User } from './types'
+import type { ProfileInput, Role, User } from './types'
 
 export interface RegisterInput {
   name: string
@@ -35,8 +35,11 @@ export async function logout(): Promise<void> {
   setToken(null)
 }
 
-export function updateProfile(
-  input: Pick<User, 'name' | 'phone' | 'batteryKwh'>,
-): Promise<User> {
+export function updateProfile(input: ProfileInput): Promise<User> {
   return put('/auth/me', input)
+}
+
+// Після зміни пароля старі токени не діють, тому сервер повертає новий
+export async function changePassword(current: string, newPassword: string): Promise<User> {
+  return remember(await post<TokenResponse>('/account/password', { current, new: newPassword }))
 }

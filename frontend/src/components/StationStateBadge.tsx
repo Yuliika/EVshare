@@ -3,7 +3,7 @@ import { useSettings } from '../settings/SettingsContext'
 import { countFree, stationState } from '../utils/stations'
 import { StatusBadge } from './StatusBadge'
 
-const TONE = { free: 'ok', busy: 'warn', fault: 'danger', closed: 'muted' } as const
+const TONE = { free: 'ok', busy: 'danger', fault: 'muted', closed: 'muted' } as const
 
 // Стан станції одним рядком: «Є вільні, 2 з 3»
 export function StationStateBadge({ station }: { station: Station }) {

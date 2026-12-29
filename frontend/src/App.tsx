@@ -11,7 +11,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProfilePage } from './pages/ProfilePage'
-import { SettingsPage } from './pages/SettingsPage'
+import { SettingsPage } from './pages/settings/SettingsPage'
 import { StationPage } from './pages/StationPage'
 
 // lazy — код сторінки завантажується, лише коли її відкрили.
