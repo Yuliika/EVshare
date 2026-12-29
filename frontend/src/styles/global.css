@@ -59,7 +59,8 @@ a {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -122,6 +123,341 @@ input {
   background: var(--border);
 }
 
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button--danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
+.button--danger:hover {
+  background: var(--border);
+}
+
+/* ---------- Розкладка ---------- */
+
+/* Елементи один під одним з однаковим проміжком */
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+/* Елементи в рядок; на вузькому екрані переносяться */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.section {
+  margin-top: clamp(2rem, 5vw, 3.25rem);
+}
+
+.section > h2 {
+  margin-bottom: 1.25rem;
+}
+
+.lead {
+  max-width: 42rem;
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+
+/* ---------- Форми ---------- */
+.form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 42rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 550;
+}
+
+.row > .field {
+  flex: 1 1 9rem;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-weight: 400;
+}
+
+.field small {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.fieldset {
+  display: grid;
+  justify-items: stretch;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset > .button {
+  justify-self: start;
+}
+
+.fieldset legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 550;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.error-text {
+  color: var(--danger-text);
+  font-weight: 550;
+}
+
+/* ---------- Стан: кружечок і слово ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--control-border);
+}
+
+.badge--ok {
+  color: var(--ok-text);
+}
+
+.badge--ok::before {
+  background: var(--ok);
+}
+
+.badge--warn {
+  color: var(--warn-text);
+}
+
+.badge--warn::before {
+  background: var(--warn);
+}
+
+.badge--danger {
+  color: var(--danger-text);
+}
+
+.badge--danger::before {
+  background: var(--danger);
+}
+
+.badge--muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Картки з числами ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  margin: 2rem 0 0;
+}
+
+.tile {
+  display: grid;
+  align-content: space-between;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+}
+
+.tile dt {
+  color: var(--text-muted);
+}
+
+.tile dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Таблиці ---------- */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.table .button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+}
+
+/* На телефоні кожен рядок таблиці стає окремою карткою,
+   а назву стовпця беремо з атрибута data-label */
+@media (max-width: 48rem) {
+  .table:not(.table--plain) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table:not(.table--plain) :is(tbody, tr) {
+    display: block;
+  }
+
+  .table:not(.table--plain) tr {
+    margin-bottom: 1rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+  }
+
+  .table:not(.table--plain) td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 0;
+  }
+
+  .table:not(.table--plain) :is(td:last-child, td:has(+ td:empty)) {
+    border-bottom: 0;
+  }
+
+  .table:not(.table--plain) td:empty {
+    display: none;
+  }
+
+  .table:not(.table--plain) td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+  }
+}
+
+/* ---------- Карта й позначки станцій ---------- */
+.map {
+  isolation: isolate; /* шари Leaflet не перекривають мобільне меню */
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.map--small {
+  height: 16rem;
+}
+
+/* Темні теми: перефарбовуємо світлий малюнок карти */
+:is([data-theme='dark'], [data-theme='night']) .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.4) brightness(1.05) contrast(0.85);
+}
+
+.pin {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  color: #0b1423;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+
+/* Leaflet має власні стилі позначок, тож тут уточнюємо свої */
+.map .pin {
+  display: grid;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pin:hover {
+  box-shadow: 0 0 0 2px var(--text-muted);
+}
+
+.pin--selected,
+.pin[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.pin--free {
+  background: var(--ok);
+}
+
+.pin--busy {
+  background: var(--warn);
+}
+
+.pin--fault {
+  background: var(--danger);
+}
+
+.pin--closed {
+  background: #94a3b8;
+}
+
 /* Текст лише для програм читання з екрана */
 .visually-hidden {
   position: absolute;
@@ -133,7 +469,9 @@ input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }

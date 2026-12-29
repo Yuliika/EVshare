@@ -1,0 +1,28 @@
+.panel {
+  max-width: 44rem;
+  margin-top: 2rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+}
+
+.panel > * + * {
+  margin-top: 1.5rem;
+}
+
+/* Лічильники */
+.counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.25rem;
+  margin-bottom: 0;
+}
+
+.counters dt {
+  color: var(--text-muted);
+}
+
+.counters dd {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums; /* цифри однакової ширини, щоб число не «стрибало» */
+}

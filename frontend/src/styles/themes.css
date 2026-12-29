@@ -26,7 +26,7 @@
   --warn-text: #f5b83d;
   --danger: #ef5b5b; /* аварія */
   --danger-text: #f58080;
-  --map-water: #1d3a63;
+  --map-park: #1d4350;
   --map-road: #33476a;
 }
 
@@ -49,7 +49,7 @@
   --warn-text: #855400;
   --danger: #ef5b5b;
   --danger-text: #c02f2f;
-  --map-water: #cfe1f8;
+  --map-park: #d3efe3;
   --map-road: #d5ddea;
 }
 
@@ -72,6 +72,6 @@
   --warn-text: #f5b83d;
   --danger: #ef5b5b;
   --danger-text: #ff8f8f;
-  --map-water: #1a3c94;
+  --map-park: #14466e;
   --map-road: #2c3d8a;
 }

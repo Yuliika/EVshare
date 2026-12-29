@@ -1,3 +1,4 @@
+import { api } from '../api'
 import { LANGUAGES, THEMES, useSettings } from '../settings/SettingsContext'
 import styles from './SettingsPage.module.css'
 
@@ -7,6 +8,12 @@ const languageNames = { uk: 'Українська', en: 'English' }
 // Налаштування: вибір теми й мови
 export function SettingsPage() {
   const { t, theme, setTheme, language, setLanguage } = useSettings()
+
+  async function resetData() {
+    if (!confirm(t.settings.confirmReset)) return
+    await api.resetDemoData()
+    location.reload() // відкриваємо сайт наново вже з початковими даними
+  }
 
   return (
     <div className="container page">
@@ -58,6 +65,14 @@ export function SettingsPage() {
           ))}
         </div>
       </fieldset>
+
+      <section className={styles.group}>
+        <h2 className={styles.demoTitle}>{t.settings.demo}</h2>
+        <p className={`muted ${styles.demoText}`}>{t.settings.demoText}</p>
+        <button type="button" className="button button--outline" onClick={resetData}>
+          {t.settings.reset}
+        </button>
+      </section>
     </div>
   )
 }

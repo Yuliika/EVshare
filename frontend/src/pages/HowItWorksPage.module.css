@@ -1,0 +1,45 @@
+.steps {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 44rem;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+}
+
+.number {
+  color: var(--link);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.statuses {
+  max-width: 44rem;
+  margin: 0;
+}
+
+.statuses div {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 0.25rem 1rem;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.statuses dd {
+  margin: 0;
+}
+
+.owner {
+  max-width: 44rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 36rem) {
+  .statuses div {
+    grid-template-columns: 1fr;
+  }
+}

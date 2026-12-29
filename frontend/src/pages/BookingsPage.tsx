@@ -1,0 +1,173 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { api, type Booking, type BookingStatus, type Session } from '../api'
+import { DataState, ErrorText } from '../components/DataState'
+import { ReceiptDialog } from '../components/Receipt'
+import { StatusBadge, type Tone } from '../components/StatusBadge'
+import { useSettings } from '../settings/SettingsContext'
+import { useAction, useApi } from '../utils/useApi'
+import { useFormat } from '../utils/useFormat'
+
+export const BOOKING_TONE: Record<BookingStatus, Tone> = {
+  pending: 'warn',
+  confirmed: 'ok',
+  completed: 'muted',
+  noShow: 'danger',
+}
+
+// Мої бронювання й історія зарядок
+export function BookingsPage() {
+  const { t, language } = useSettings()
+  const format = useFormat()
+  const { busy, error: actionError, run } = useAction()
+  const [receipt, setReceipt] = useState<Session | null>(null)
+  const { data, error, reload } = useApi(
+    async () => ({ bookings: await api.getMyBookings(), sessions: await api.getMySessions() }),
+    [],
+    10_000,
+  )
+
+  function cancel(booking: Booking) {
+    if (!confirm(t.bookings.confirmCancel)) return
+    run(async () => {
+      await api.cancelBooking(booking.id)
+      await reload()
+    })
+  }
+
+  // Що можна зробити з бронюванням, залежить від його статусу
+  function actions(booking: Booking) {
+    if (booking.status === 'pending') {
+      return (
+        <Link to={`/stations/${booking.station.id}/booking?booking=${booking.id}`} className="button">
+          {t.bookings.continue}
+        </Link>
+      )
+    }
+    if (booking.status !== 'confirmed') return null
+    return (
+      <div className="row">
+        <Link to={`/charging/${booking.id}`} className="button">
+          {t.bookings.charge}
+        </Link>
+        {!booking.sessionId && (
+          <button
+            type="button"
+            className="button button--outline"
+            disabled={busy}
+            onClick={() => cancel(booking)}
+          >
+            {t.common.cancel}
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="container page">
+      <title>{`EVshare: ${t.pages.bookings}`}</title>
+      <h1>{t.bookings.title}</h1>
+      <DataState loading={!data} error={data ? null : error} onRetry={reload} />
+
+      {data && (
+        <>
+          <section className="section">
+            <h2>{t.bookings.upcoming}</h2>
+            <ErrorText code={actionError} />
+            {data.bookings.length === 0 ? (
+              <div className="stack">
+                <p>{t.bookings.noBookings}</p>
+                <Link to="/map" className="button">
+                  {t.home.findStation}
+                </Link>
+              </div>
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.common.time}</th>
+                    <th scope="col">{t.common.station}</th>
+                    <th scope="col">{t.common.connector}</th>
+                    <th scope="col">{t.common.status}</th>
+                    <th scope="col">{t.common.actions}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.bookings.map((booking) => (
+                    <tr key={booking.id}>
+                      <td data-label={t.common.time}>
+                        {format.dateTime(booking.start)}–{format.time(booking.end)}
+                      </td>
+                      <td data-label={t.common.station}>
+                        <Link to={`/stations/${booking.station.id}`}>
+                          {booking.station.name[language]}
+                        </Link>
+                      </td>
+                      <td data-label={t.common.connector}>
+                        {booking.connector.type}, {booking.connector.powerKw} {t.station.kw}
+                      </td>
+                      <td data-label={t.common.status}>
+                        <StatusBadge tone={BOOKING_TONE[booking.status]}>
+                          {t.booking.status[booking.status]}
+                        </StatusBadge>
+                      </td>
+                      <td>{actions(booking)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className="section">
+            <h2>{t.bookings.sessions}</h2>
+            {data.sessions.length === 0 ? (
+              <p>{t.bookings.noSessions}</p>
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.common.date}</th>
+                    <th scope="col">{t.common.station}</th>
+                    <th scope="col">{t.common.duration}</th>
+                    <th scope="col">{t.common.energy}</th>
+                    <th scope="col">{t.common.cost}</th>
+                    <th scope="col">{t.bookings.receipt}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sessions.map((session) => (
+                    <tr key={session.id}>
+                      <td data-label={t.common.date}>{format.dateTime(session.startedAt)}</td>
+                      <td data-label={t.common.station}>{session.station.name[language]}</td>
+                      <td data-label={t.common.duration}>
+                        {session.minutes} {t.common.min}
+                      </td>
+                      <td data-label={t.common.energy}>{format.energy(session.energyKwh)}</td>
+                      <td data-label={t.common.cost}>{format.money(session.cost)}</td>
+                      <td>
+                        {session.active ? (
+                          <StatusBadge tone="ok">{t.bookings.active}</StatusBadge>
+                        ) : (
+                          <button
+                            type="button"
+                            className="button button--outline"
+                            onClick={() => setReceipt(session)}
+                          >
+                            {t.bookings.receipt}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      )}
+      {receipt && <ReceiptDialog session={receipt} onClose={() => setReceipt(null)} />}
+    </div>
+  )
+}

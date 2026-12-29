@@ -43,6 +43,11 @@
   color: var(--warn-text);
 }
 
+.closed {
+  --dot: var(--control-border);
+  color: var(--text-muted);
+}
+
 .fault {
   --dot: var(--danger);
   color: var(--danger-text);

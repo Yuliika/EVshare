@@ -1,16 +1,21 @@
 import { Link } from 'react-router'
+import { api } from '../api'
+import { useAuth } from '../auth/AuthContext'
 import { CityScheme } from '../components/CityScheme'
+import { DataState } from '../components/DataState'
 import { StationCard } from '../components/StationCard'
-import { countFree, stations } from '../data/stations'
 import { useSettings } from '../settings/SettingsContext'
+import { countFree } from '../utils/stations'
+import { useApi } from '../utils/useApi'
 import styles from './HomePage.module.css'
-
-// Три станції, де є хоча б один вільний конектор
-const freeStations = stations.filter((station) => countFree(station) > 0).slice(0, 3)
 
 // Головна сторінка
 export function HomePage() {
   const { t } = useSettings()
+  const { user } = useAuth()
+  const { data: stations, error, reload } = useApi(() => api.getStations(), [], 30_000)
+  // Три станції, де є хоча б один вільний конектор
+  const freeStations = (stations ?? []).filter((station) => countFree(station) > 0).slice(0, 3)
 
   return (
     <div className="container">
@@ -32,7 +37,7 @@ export function HomePage() {
           </div>
         </div>
         <div>
-          <CityScheme />
+          <CityScheme stations={stations ?? []} />
           <p className={`muted ${styles.note}`}>{t.home.schemeNote}</p>
         </div>
       </section>
@@ -43,6 +48,7 @@ export function HomePage() {
           <h2>{t.home.freeNow}</h2>
           <Link to="/map">{t.home.allStations}</Link>
         </div>
+        <DataState loading={!stations} error={stations ? null : error} onRetry={reload} />
         <div className={styles.cards}>
           {freeStations.map((station) => (
             <StationCard key={station.id} station={station} />
@@ -66,16 +72,18 @@ export function HomePage() {
         </ol>
       </section>
 
-      {/* Запрошення для власників станцій */}
-      <section className={`${styles.section} ${styles.owner}`}>
-        <div>
-          <h2>{t.home.ownerTitle}</h2>
-          <p className="muted">{t.home.ownerText}</p>
-        </div>
-        <Link to="/owner" className="button button--outline">
-          {t.pages.owner}
-        </Link>
-      </section>
+      {/* Запрошення для власників станцій; водієві й адміністратору воно ні до чого */}
+      {(!user || user.role === 'owner') && (
+        <section className={`${styles.section} ${styles.owner}`}>
+          <div>
+            <h2>{t.home.ownerTitle}</h2>
+            <p className="muted">{t.home.ownerText}</p>
+          </div>
+          <Link to="/owner" className="button button--outline">
+            {t.pages.owner}
+          </Link>
+        </section>
+      )}
     </div>
   )
 }

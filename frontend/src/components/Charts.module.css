@@ -1,0 +1,122 @@
+.chart {
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+.note {
+  font-size: 0.9rem;
+}
+
+/* ---------- Стовпчики за днями ---------- */
+.plot {
+  position: relative;
+  height: 12rem;
+  margin: 1.5rem 0 1.75rem 2.75rem;
+}
+
+.gridLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--border);
+}
+
+.gridLine span {
+  position: absolute;
+  right: 100%;
+  margin-right: 0.5rem;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* Наводити можна на всю висоту стовпчика, а не лише на зафарбоване */
+.column {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar {
+  width: min(24px, 100% - 2px);
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.column:hover .bar,
+.row:hover .rowBar {
+  background: var(--accent-hover);
+}
+
+.dayLabel {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  z-index: 1;
+  display: none;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.column:hover .tooltip {
+  display: block;
+}
+
+/* Крайні підказки не виходять за межі картки */
+.column:nth-child(-n + 3) .tooltip {
+  left: 0;
+}
+
+.column:nth-last-child(-n + 3) .tooltip {
+  right: 0;
+}
+
+/* ---------- Горизонтальні смуги ---------- */
+.rows {
+  display: grid;
+  gap: 0.9rem;
+  margin-block: 1.25rem;
+}
+
+.rowText {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rowBar {
+  height: 12px;
+  min-width: 2px;
+  margin-top: 0.3rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.details summary {
+  color: var(--link);
+  cursor: pointer;
+}
+
+.details table {
+  margin-top: 0.75rem;
+}

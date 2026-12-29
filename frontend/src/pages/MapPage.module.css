@@ -1,0 +1,81 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.25rem;
+  margin-top: 1.75rem;
+  padding: 1.25rem;
+}
+
+.filters > :global(.field) {
+  flex: 1 1 10rem;
+}
+
+.filters input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.filters :global(.check) {
+  min-height: 2.75rem;
+}
+
+.count {
+  margin-block: 1.25rem 0.75rem;
+}
+
+/* Список ліворуч, карта праворуч і лишається на екрані під час прокручування */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 1fr) 1.7fr;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.list {
+  display: grid;
+  gap: 1rem;
+}
+
+.selected {
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.mapColumn {
+  position: sticky;
+  top: 1rem;
+}
+
+.mapBox {
+  height: min(36rem, 70vh);
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  min-height: 5rem;
+  margin-top: 0.75rem;
+  padding: 0.9rem 1.25rem;
+}
+
+/* На телефоні карта зверху, список під нею */
+@media (max-width: 56rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mapColumn {
+    position: static;
+    order: -1;
+  }
+
+  .mapBox {
+    height: 22rem;
+  }
+}

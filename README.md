@@ -6,7 +6,7 @@
 
 | Папка | Що це | Стан |
 | --- | --- | --- |
-| `frontend/` | Сайт: React, TypeScript, Vite | Етап 1: каркас, теми, мови, головна |
+| `frontend/` | Сайт: React, TypeScript, Vite | Початок |
 | `backend/` | Сервер: Python, FastAPI | Заплановано |
 | `simulator/` | Симулятор зарядної станції: Node.js | Заплановано |
 | `database/` | База даних: MySQL | Заплановано |

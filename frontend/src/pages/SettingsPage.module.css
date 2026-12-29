@@ -85,3 +85,12 @@
   border-radius: 50%;
   background: var(--ok);
 }
+
+.demoTitle {
+  font-size: 1.25rem;
+}
+
+.demoText {
+  max-width: 38rem;
+  margin-block: 0.5rem 1rem;
+}

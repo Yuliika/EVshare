@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
 import { Logo } from './Logo'
 import styles from './Header.module.css'
 
-// Шапка сайту. На вузькому екрані меню ховається за кнопкою
+// Шапка сайту. Пункти меню залежать від ролі.
+// На вузькому екрані меню ховається за кнопкою
 export function Header() {
   const { t } = useSettings()
+  const { user, loading } = useAuth()
   const [open, setOpen] = useState(false)
 
   return (
@@ -41,13 +44,22 @@ export function Header() {
           className={`${styles.menu} ${open ? styles.menuOpen : ''}`}
         >
           {/* NavLink сам позначає посилання на поточну сторінку */}
+          {user?.role === 'owner' && <NavLink to="/owner">{t.pages.owner}</NavLink>}
+          {user?.role === 'admin' && <NavLink to="/admin">{t.pages.admin}</NavLink>}
           <NavLink to="/map">{t.pages.map}</NavLink>
+          {user?.role === 'driver' && <NavLink to="/bookings">{t.pages.bookings}</NavLink>}
           <NavLink to="/how-it-works">{t.pages.howItWorks}</NavLink>
-          <NavLink to="/bookings">{t.pages.bookings}</NavLink>
           <NavLink to="/settings">{t.pages.settings}</NavLink>
-          <Link to="/login" className="button button--outline">
-            {t.pages.login}
-          </Link>
+          {user && (
+            <Link to="/profile" className="button button--outline">
+              {t.pages.profile}
+            </Link>
+          )}
+          {!user && !loading && (
+            <Link to="/login" className="button button--outline">
+              {t.pages.login}
+            </Link>
+          )}
         </nav>
       </div>
     </header>

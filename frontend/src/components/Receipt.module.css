@@ -1,0 +1,68 @@
+.dialog {
+  width: min(100% - 2rem, 26rem);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.rows {
+  margin: 1.25rem 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.row dt {
+  color: var(--text-muted);
+}
+
+.row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.total {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+/* Друкуємо лише чек, без решти сторінки й кнопок */
+@media print {
+  :global(body):has(.dialog[open]) {
+    visibility: hidden;
+  }
+
+  .dialog[open] {
+    visibility: visible;
+    position: absolute;
+    inset: 0 auto auto 0;
+    border: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  .row dt {
+    color: #333;
+  }
+
+  .buttons {
+    display: none;
+  }
+}

@@ -1,0 +1,43 @@
+.stations {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.station {
+  padding: 1.25rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.numbers {
+  text-align: right;
+}
+
+.station details {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.station summary {
+  color: var(--link);
+  cursor: pointer;
+}
+
+.tariff {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  max-width: 32rem;
+  margin-top: 1.25rem;
+}
+
+.payouts {
+  margin-top: 1.5rem;
+}

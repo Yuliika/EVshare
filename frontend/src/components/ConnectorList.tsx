@@ -1,4 +1,4 @@
-import type { Connector } from '../data/stations'
+import type { Connector } from '../api'
 import { useSettings } from '../settings/SettingsContext'
 import styles from './ConnectorList.module.css'
 
@@ -8,7 +8,7 @@ export function ConnectorList({ connectors }: { connectors: Connector[] }) {
   const { t } = useSettings()
 
   return (
-    <ul className={styles.list}>
+    <ul>
       {connectors.map((connector) => (
         <li key={connector.id} className={styles.item}>
           <span>

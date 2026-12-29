@@ -1,0 +1,47 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { api, type Role, type User } from '../api'
+
+// Куди вести користувача одразу після входу
+export const HOME_BY_ROLE: Record<Role, string> = {
+  driver: '/map',
+  owner: '/owner',
+  admin: '/admin',
+}
+
+interface Auth {
+  user: User | null
+  loading: boolean // ще з'ясовуємо, чи хтось увійшов
+  setUser: (user: User | null) => void
+  logout: () => Promise<void>
+}
+
+const AuthContext = createContext<Auth | null>(null)
+
+// Пам'ятає, хто увійшов, і повідомляє про це всім сторінкам
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api
+      .getCurrentUser()
+      .then(setUser)
+      .catch(console.error)
+      .finally(() => setLoading(false))
+  }, [])
+
+  async function logout() {
+    await api.logout()
+    // flushSync: оновити екран негайно, щоб після logout() вже можна було змінювати сторінку
+    flushSync(() => setUser(null))
+  }
+
+  return <AuthContext value={{ user, loading, setUser, logout }}>{children}</AuthContext>
+}
+
+export function useAuth() {
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('useAuth працює лише всередині AuthProvider')
+  return auth
+}
