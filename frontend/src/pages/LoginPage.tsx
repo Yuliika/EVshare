@@ -7,7 +7,7 @@ import { useSettings } from '../settings/SettingsContext'
 import { useAction } from '../utils/useApi'
 import styles from './LoginPage.module.css'
 
-// Тестові облікові записи з api/seed.ts. Перед справжнім запуском сайту їх треба прибрати
+// Тестові облікові записи з database/seed.sql. Перед справжнім запуском сайту їх треба прибрати
 const DEMO_PASSWORD = 'demo1234'
 
 // Вхід і реєстрація. Режим записано в адресі: /login або /login?mode=register

@@ -1,0 +1,21 @@
+# Сервер
+fastapi==0.170.2
+uvicorn[standard]==0.58.0
+pydantic-settings==2.16.4
+
+# База даних. cryptography потрібна для входу в MySQL 8
+sqlalchemy==2.1.10
+pymysql==1.2.4
+cryptography==51.0.1
+
+# Паролі й токени
+bcrypt==5.1.0
+pyjwt==2.15.1
+
+# Планувальник і часові пояси (на Windows їх треба ставити окремо)
+apscheduler==3.11.4
+tzdata==2026.6
+
+# Автотести
+pytest==9.2.0
+httpx2==2.18.4

@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext'
 
 // Охоронець сторінок. Не увійшли — веде на вхід, інша роль — показує пояснення.
 // Без role пускає всіх, хто увійшов.
-// Це лише зручність: справжню перевірку прав на етапі 3 робить сервер
+// Це лише зручність: справжню перевірку прав робить сервер
 export function RequireRole({ role }: { role?: Role }) {
   const { user, loading } = useAuth()
   const { t } = useSettings()

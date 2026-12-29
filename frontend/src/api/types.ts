@@ -1,4 +1,4 @@
-// Опис усіх даних сайту. На етапі 3 сервер FastAPI має повертати JSON саме такої форми.
+// Опис усіх даних сайту. Сервер повертає JSON саме такої форми (див. backend/app/schemas.py).
 // Дати всюди — рядки ISO, наприклад "2027-01-15T10:30:00.000Z"
 
 export type Role = 'driver' | 'owner' | 'admin'
@@ -25,7 +25,7 @@ export const CONNECTOR_TYPES: ConnectorType[] = ['CCS2', 'Type 2', 'CHAdeMO']
 export type ConnectorStatus = 'free' | 'charging' | 'reserved' | 'fault' | 'closed'
 
 export interface Connector {
-  id: number
+  id: number // номер конектора на своїй станції
   type: ConnectorType
   powerKw: number
   status: ConnectorStatus // стан саме зараз
@@ -161,6 +161,10 @@ export type ErrorCode =
   | 'connectorBusy'
   | 'alreadyCharging'
   | 'nothingToPay'
+  | 'bookingInactive'
+  | 'timeOverlap'
+  | 'adminClosed'
+  | 'serverDown'
   | 'unknown'
 
 export class ApiError extends Error {
