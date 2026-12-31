@@ -1,22 +1,25 @@
 import { useState, type FormEvent } from 'react'
-import { api, CONNECTOR_TYPES, type ConnectorType } from '../api'
+import { api, CONNECTOR_TYPES, type City, type ConnectorType } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
-import { CITIES } from '../utils/cities'
+import { CITIES, CITY_CODES } from '../utils/cities'
 import { useAction } from '../utils/useApi'
 import { ErrorText } from './DataState'
 import { LocationPicker } from './LocationPicker'
 import { TariffFields, type Tariff } from './TariffFields'
 
+// Центр міста як текст для полів форми
+const cityPlace = (city: City) => ({ lat: String(CITIES[city][0]), lng: String(CITIES[city][1]) })
+
 // Форма «Додати станцію» в кабінеті власника
 export function StationForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
   const { t } = useSettings()
   const { user } = useAuth()
-  const [lat, lng] = CITIES[user?.city ?? 'lviv']
+  const [city, setCity] = useState<City>(user?.city ?? 'lviv')
   const { busy, error, run } = useAction()
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
-  const [place, setPlace] = useState({ lat: String(lat), lng: String(lng) })
+  const [place, setPlace] = useState(() => cityPlace(city))
   const [tariff, setTariff] = useState<Tariff>({
     price: '15',
     schedule: { days: [0, 1, 2, 3, 4, 5, 6], open: '08:00', close: '22:00' },
@@ -33,6 +36,7 @@ export function StationForm({ onCreated, onCancel }: { onCreated: () => void; on
       await api.createStation({
         name,
         address,
+        city,
         lat: Number(place.lat),
         lng: Number(place.lng),
         pricePerKwh: Number(tariff.price),
@@ -55,10 +59,29 @@ export function StationForm({ onCreated, onCancel }: { onCreated: () => void; on
         <input required maxLength={120} value={address} onChange={(e) => setAddress(e.target.value)} />
       </label>
 
+      <label className="field">
+        {t.stationForm.city}
+        <select
+          value={city}
+          onChange={(e) => {
+            const next = e.target.value as City
+            setCity(next)
+            setPlace(cityPlace(next)) // мапа нижче переходить у вибране місто
+          }}
+        >
+          {CITY_CODES.map((code) => (
+            <option key={code} value={code}>
+              {t.settings.cities[code]}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <fieldset className="fieldset">
         <legend>{t.stationForm.place}</legend>
         <p className="muted">{t.stationForm.placeHint}</p>
         <LocationPicker
+          key={city}
           lat={Number(place.lat)}
           lng={Number(place.lng)}
           label={t.stationForm.place}

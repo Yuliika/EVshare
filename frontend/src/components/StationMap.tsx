@@ -1,34 +1,53 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import type { City, Station } from '../api'
-import { CITIES, isNearCity } from '../utils/cities'
+import type { Station } from '../api'
 import { useSettings } from '../settings/SettingsContext'
+import type { Point } from '../utils/cities'
 import { countFree, stationState } from '../utils/stations'
 import { createMap, createPin } from './leaflet'
 
-interface Props {
-  stations: Station[]
-  city: City // на якому місті відкрити карту
-  selectedId: number | null
-  onSelect: (id: number) => void
+// Що показати на мапі. Коли змінюється key, мапа переїжджає до нових точок
+export interface MapView {
+  key: string
+  points: Point[]
 }
 
-// Карта зі станціями. Leaflet сам малює всередині <div>, тому керуємо ним через useEffect
-export function StationMap({ stations, city, selectedId, onSelect }: Props) {
+interface Props {
+  stations: Station[]
+  view: MapView
+  me: Point | null // де зараз людина
+  selectedId: number | null
+  onSelect: (station: Station) => void
+  // Скільки пікселів згори та знизу закрито кнопками й висувною панеллю
+  padding: { top: number; bottom: number }
+}
+
+// Мапа зі станціями. Leaflet сам малює всередині <div>, тому керуємо ним через useEffect
+export function StationMap({ stations, view, me, selectedId, onSelect, padding }: Props) {
   const { t, language, local } = useSettings()
   const elementRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
   const markersRef = useRef(new Map<number, L.Marker>())
-  const fittedRef = useRef(false)
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
 
-  // Один раз створюємо карту, а коли сторінку закривають — прибираємо
+  // Точка не має опинитися під кнопками чи панеллю
+  const edges = (side: number): L.FitBoundsOptions => ({
+    paddingTopLeft: [side, padding.top + 40],
+    paddingBottomRight: [side, padding.bottom + 40],
+  })
+
+  // Один раз створюємо мапу, а коли сторінку закривають — прибираємо
   useEffect(() => {
     const map = createMap(elementRef.current!)
     mapRef.current = map
     layerRef.current = L.layerGroup().addTo(map)
-    fittedRef.current = false
+    // Розмір міг змінитися (повернули телефон, потягнули вікно): мапі треба про це сказати
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(elementRef.current!)
     return () => {
+      observer.disconnect()
       map.remove()
     }
   }, [])
@@ -48,10 +67,10 @@ export function StationMap({ stations, city, selectedId, onSelect }: Props) {
         icon: createPin(className, String(countFree(station))),
         zIndexOffset: selected ? 1000 : 0,
       })
-      marker.on('click', () => onSelect(station.id))
+      marker.on('click', () => onSelectRef.current(station))
       // Клавіша Enter на позначці працює так само, як натискання мишею
       marker.on('keypress', (event) => {
-        if ((event as L.LeafletKeyboardEvent).originalEvent.key === 'Enter') onSelect(station.id)
+        if ((event as L.LeafletKeyboardEvent).originalEvent.key === 'Enter') onSelectRef.current(station)
       })
       marker.addTo(layer)
       markers.set(station.id, marker)
@@ -62,19 +81,35 @@ export function StationMap({ stations, city, selectedId, onSelect }: Props) {
       )
       if (station.id === focusedId) element?.focus({ preventScroll: true })
     }
-
-    // Першого разу показуємо всі станції вибраного міста, а якщо їх немає — саме місто
-    if (!fittedRef.current && stations.length) {
-      const near = stations.filter((station) => isNearCity(city, station))
-      const points = near.map((s): L.LatLngTuple => [s.lat, s.lng])
-      if (points.length) {
-        mapRef.current!.fitBounds(points, { padding: [45, 45], maxZoom: 14, animate: false })
-      } else {
-        mapRef.current!.setView(CITIES[city], 12, { animate: false })
-      }
-      fittedRef.current = true
-    }
   }, [stations, selectedId, language])
+
+  // Синя позначка «я тут»
+  useEffect(() => {
+    if (!me) return
+    const marker = L.marker([me.lat, me.lng], {
+      icon: createPin('pin--me', '', 22),
+      interactive: false,
+      keyboard: false,
+    }).addTo(mapRef.current!)
+    return () => {
+      marker.remove()
+    }
+  }, [me])
+
+  // Інше місто або «біля мене»: показуємо всі потрібні точки
+  useEffect(() => {
+    if (!view.points.length) return
+    mapRef.current!.fitBounds(
+      view.points.map((point): L.LatLngTuple => [point.lat, point.lng]),
+      { ...edges(40), maxZoom: 14, animate: false },
+    )
+  }, [view.key])
+
+  // Вибрану станцію завжди видно
+  useEffect(() => {
+    const station = stations.find((item) => item.id === selectedId)
+    if (station) mapRef.current!.panInside([station.lat, station.lng], edges(50))
+  }, [selectedId, padding.bottom])
 
   return <div ref={elementRef} className="map" role="region" aria-label={t.map.mapLabel} />
 }

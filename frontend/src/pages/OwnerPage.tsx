@@ -236,7 +236,7 @@ function StationRow({ station }: { station: OwnerStation }) {
       </div>
 
       <p className={styles.settings}>
-        <Link to={`/settings?section=stations&station=${station.id}`}>{t.stationSettings.open}</Link>
+        <Link className="link" to={`/settings?section=stations&station=${station.id}`}>{t.stationSettings.open}</Link>
       </p>
     </article>
   )

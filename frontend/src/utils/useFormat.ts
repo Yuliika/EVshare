@@ -15,6 +15,11 @@ export function useFormat() {
     number,
     price: (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 }),
     money: (value: number) => `${number(value, 2)} ₴`,
+    // До кілометра показуємо метри, з точністю до 50
+    distance: (km: number) =>
+      km < 1
+        ? `${number(Math.max(50, Math.round(km * 20) * 50))} ${t.map.m}`
+        : `${number(km, km < 10 ? 1 : 0)} ${t.map.km}`,
     energy: (value: number) => `${number(value, 2)} ${t.station.kwh}`,
     time: (value: string) => date(value, { hour: '2-digit', minute: '2-digit' }),
     day: (value: string | Date) => date(value, { day: 'numeric', month: 'short' }),

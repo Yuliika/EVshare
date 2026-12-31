@@ -1,6 +1,6 @@
 ﻿-- База даних EVshare для Microsoft SQL Server 2022.
 -- Скрипт можна запускати повторно: наявні таблиці він не чіпає.
--- Якщо база створена до етапу 4, нові поля додасть database/upgrade_stage4.sql.
+-- Якщо база створена до етапу 4, нові поля додадуть upgrade_stage4.sql та upgrade_stage5.sql.
 -- Увесь час зберігаємо в UTC, а сайт показує його за місцевим часом.
 -- Графік роботи станцій, навпаки, записано за київським часом.
 -- Тексти, де може бути українська, мають тип NVARCHAR, а службові слова - VARCHAR.
@@ -76,6 +76,7 @@ CREATE TABLE dbo.charging_stations (
   address_en NVARCHAR(120) NOT NULL,
   latitude   DECIMAL(8,5)  NOT NULL,
   longitude  DECIMAL(8,5)  NOT NULL,
+  city       VARCHAR(20)   NOT NULL CONSTRAINT df_stations_city DEFAULT 'lviv', -- код міста, назви перекладає сайт
   connectors NVARCHAR(MAX) NOT NULL,
   created_at DATETIME2(3)  NOT NULL CONSTRAINT df_stations_created DEFAULT SYSUTCDATETIME(),
   has_parking BIT NOT NULL CONSTRAINT df_stations_parking DEFAULT 0, -- є вільне паркомісце
@@ -89,6 +90,7 @@ CREATE TABLE dbo.charging_stations (
   INDEX ix_stations_owner (owner_id),
   CONSTRAINT fk_stations_owner FOREIGN KEY (owner_id) REFERENCES dbo.users (id),
   CONSTRAINT ck_stations_place CHECK (latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180),
+  CONSTRAINT ck_stations_city CHECK (city IN ('lviv', 'kyiv', 'ivanoFrankivsk', 'ternopil', 'uzhhorod', 'odesa', 'kharkiv', 'dnipro')),
   CONSTRAINT ck_stations_json CHECK (ISJSON(connectors) = 1),
   CONSTRAINT ck_stations_mode CHECK (booking_mode IN ('instant', 'manual')),
   CONSTRAINT ck_stations_limit CHECK (power_limit_kw BETWEEN 1 AND 400),

@@ -1,0 +1,41 @@
+.list {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52rem;
+}
+
+.list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.8rem 1.25rem;
+  border-radius: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.list summary::-webkit-details-marker {
+  display: none;
+}
+
+.list summary:hover {
+  background: var(--accent-soft);
+}
+
+.list svg {
+  color: var(--accent);
+  transition: transform 0.2s;
+}
+
+.list details[open] svg {
+  transform: rotate(180deg);
+}
+
+.list p {
+  max-width: 44rem;
+  padding: 0.25rem 1.25rem 1.25rem;
+  color: var(--text-muted);
+}

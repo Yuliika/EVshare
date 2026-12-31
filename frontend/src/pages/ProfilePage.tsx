@@ -140,7 +140,7 @@ function DataForm({ user }: { user: User }) {
             {user.phoneVerified ? (
               <StatusBadge tone="ok">{t.security.verified}</StatusBadge>
             ) : (
-              <Link to="/settings?section=security">{t.security.verifyLink}</Link>
+              <Link className="link" to="/settings?section=security">{t.security.verifyLink}</Link>
             )}
           </small>
         )}
@@ -212,7 +212,7 @@ function DriverHistory() {
           </li>
         ))}
       </ul>
-      {data && data.length > 0 && <Link to="/bookings">{t.profile.allHistory}</Link>}
+      {data && data.length > 0 && <Link className="link" to="/bookings">{t.profile.allHistory}</Link>}
     </section>
   )
 }
@@ -231,7 +231,7 @@ function OwnerStations() {
         {data?.map((station) => (
           <li key={station.id} className={`card ${styles.item}`}>
             <div>
-              <Link to={`/stations/${station.id}`}>
+              <Link className="link" to={`/stations/${station.id}`}>
                 <strong>{local(station.name)}</strong>
               </Link>
               <p className="muted">{local(station.address)}</p>
@@ -240,7 +240,7 @@ function OwnerStations() {
           </li>
         ))}
       </ul>
-      <Link to="/owner">{t.pages.owner}</Link>
+      <Link className="link" to="/owner">{t.pages.owner}</Link>
     </section>
   )
 }
@@ -272,7 +272,7 @@ function SystemSummary() {
         />
       )}
       <p className={styles.more}>
-        <Link to="/admin">{t.pages.admin}</Link>
+        <Link className="link" to="/admin">{t.pages.admin}</Link>
       </p>
     </section>
   )

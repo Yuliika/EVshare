@@ -1,9 +1,13 @@
 // Станції та їхні вільні слоти. Доступно всім, навіть без входу
 import { get } from './client'
-import type { Slot, Station } from './types'
+import type { PublicStats, Slot, Station } from './types'
 
 export function getStations(): Promise<Station[]> {
   return get('/stations')
+}
+
+export function getStats(): Promise<PublicStats> {
+  return get('/stations/stats')
 }
 
 export function getStation(id: number): Promise<Station> {

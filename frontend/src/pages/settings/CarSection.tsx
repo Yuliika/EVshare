@@ -30,7 +30,7 @@ export function CarSection() {
         </button>
         <SaveStatus saved={saved} error={error} />
       </div>
-      <Link to="/profile">{t.car.more}</Link>
+      <Link className="link" to="/profile">{t.car.more}</Link>
     </form>
   )
 }

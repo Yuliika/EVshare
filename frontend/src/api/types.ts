@@ -60,7 +60,15 @@ export interface PaymentSettings {
 }
 
 export type RouteApp = 'google' | 'waze' | 'apple'
-export type City = 'lviv' | 'kyiv' | 'odesa' | 'dnipro' | 'kharkiv' | 'ivanoFrankivsk'
+export type City =
+  | 'lviv'
+  | 'kyiv'
+  | 'ivanoFrankivsk'
+  | 'ternopil'
+  | 'uzhhorod'
+  | 'odesa'
+  | 'kharkiv'
+  | 'dnipro'
 
 export interface User {
   id: number
@@ -142,6 +150,7 @@ export interface Station {
   ownerId: number
   name: LocalText
   address: LocalText
+  city: City
   lat: number // широта
   lng: number // довгота
   pricePerKwh: number
@@ -153,9 +162,17 @@ export interface Station {
   connectors: Connector[]
 }
 
+// Числа для лічильників на головній
+export interface PublicStats {
+  stations: number
+  cities: number
+  sessions: number
+}
+
 export interface StationInput {
   name: string
   address: string
+  city: City
   lat: number
   lng: number
   pricePerKwh: number

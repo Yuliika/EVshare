@@ -113,7 +113,7 @@ export function SettingsPage() {
         </div>
 
         <section className={styles.content} aria-labelledby="section-title">
-          <Link to="/settings" className={styles.back}>
+          <Link to="/settings" className={`link ${styles.back}`}>
             {t.settings.allSections}
           </Link>
           <h2 id="section-title">{t.settings.sections[current.id]}</h2>

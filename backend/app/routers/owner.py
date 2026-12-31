@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from .. import clock
+from ..cities import nearest_city
 from ..database import Db, lock
 from ..errors import AppError, booking_inactive, not_found
 from ..models import Booking, ScheduleTariff, Station, Transaction, User
@@ -110,6 +111,7 @@ def create_station(data: StationIn, user: Owner, db: Db) -> StationOut:
         address_en=data.address,
         latitude=Decimal(str(round(data.lat, 5))),
         longitude=Decimal(str(round(data.lng, 5))),
+        city=data.city or nearest_city(data.lat, data.lng),
         connectors=[
             {"number": number, "type": item.type, "powerKw": item.power_kw}
             for number, item in enumerate(data.connectors, start=1)

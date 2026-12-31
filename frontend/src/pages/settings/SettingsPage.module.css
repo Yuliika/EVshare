@@ -256,7 +256,7 @@
   }
 
   .back {
-    display: inline-block;
+    display: inline-flex;
   }
 }
 

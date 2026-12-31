@@ -33,7 +33,7 @@ export function RouteLink({ lat, lng }: { lat: number; lng: number }) {
   const { t } = useSettings()
   const { user } = useAuth()
   return (
-    <a href={routeUrl(user?.routeApp ?? 'google', lat, lng)} target="_blank" rel="noreferrer">
+    <a className="link" href={routeUrl(user?.routeApp ?? 'google', lat, lng)} target="_blank" rel="noreferrer">
       {t.access.route}
     </a>
   )

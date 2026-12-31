@@ -45,7 +45,7 @@ export function StationPage() {
   return (
     <div className="container page">
       <title>{`EVshare: ${local(station.name)}`}</title>
-      <Link to="/map">{t.stationPage.backToMap}</Link>
+      <Link className="link" to="/map">{t.stationPage.backToMap}</Link>
       <h1>{local(station.name)}</h1>
       <p className="lead">{local(station.address)}</p>
 

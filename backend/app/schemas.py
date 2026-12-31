@@ -18,6 +18,8 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+from .cities import City
+
 Role = Literal["driver", "owner", "admin"]
 ConnectorType = Literal["Type 1", "Type 2", "CCS2", "CHAdeMO", "GB/T"]
 BookingStatus = Literal["pending", "requested", "confirmed", "completed", "no_show", "cancelled"]
@@ -132,7 +134,7 @@ class SettingsIn(PartialSchema):
     language: Literal["uk", "en", "pl", "de", "fr", "es", "zh", "ar"] | None = None
     theme: Literal["light", "dark", "auto"] | None = None
     route_app: Literal["google", "waze", "apple"] | None = None
-    city: Literal["lviv", "kyiv", "odesa", "dnipro", "kharkiv", "ivanoFrankivsk"] | None = None
+    city: City | None = None
     notifications: NotificationSettings | None = None
     default_filters: StationFilters | None = None
     connector_type: ConnectorType | None = None
@@ -246,6 +248,7 @@ class StationIn(TariffIn):
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
+    city: City | None = None  # не вказали — візьмемо найближче до точки
     connectors: list[ConnectorIn] = Field(min_length=1, max_length=50)
 
 
@@ -270,6 +273,7 @@ class StationOut(Schema):
     owner_id: int
     name: LocalText
     address: LocalText
+    city: City
     lat: float
     lng: float
     price_per_kwh: float
@@ -293,6 +297,14 @@ class OwnerStationOut(StationTotalsOut):
 
 class AdminStationOut(StationTotalsOut):
     owner_name: str
+
+
+class PublicStats(Schema):
+    """Числа для головної сторінки."""
+
+    stations: int
+    cities: int
+    sessions: int  # скільки зарядок уже завершено
 
 
 class SlotOut(Schema):

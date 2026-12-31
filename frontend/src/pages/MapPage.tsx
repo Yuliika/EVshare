@@ -1,203 +1,175 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { AMENITIES, api, CONNECTOR_TYPES, type Amenity, type ConnectorType, type User } from '../api'
+import { useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { api, type City, type Station } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { BottomSheet, type Snap } from '../components/BottomSheet'
+import { CityBar, LocationError } from '../components/CityBar'
 import { DataState } from '../components/DataState'
+import { Icon } from '../components/Icon'
+import { defaultFilters, MapFilters, matches, type Filters } from '../components/MapFilters'
 import { StationCard } from '../components/StationCard'
 import { StationMap } from '../components/StationMap'
 import { useSettings } from '../settings/SettingsContext'
-import { isNearCity } from '../utils/cities'
-import { countFree } from '../utils/stations'
+import { cityCenter, CITY_CODES, distanceKm } from '../utils/cities'
+import { byDistance, nearbyStations } from '../utils/nearby'
 import { useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
+import { useMedia } from '../utils/useMedia'
+import { useMyLocation } from '../utils/useMyLocation'
 import styles from './MapPage.module.css'
 
-const POWERS = [22, 50, 100]
-const NO_FILTERS = {
-  type: '' as ConnectorType | '',
-  power: 0,
-  maxPrice: null as number | null, // null — будь-яка ціна
-  freeOnly: false,
-  amenities: [] as Amenity[],
-}
-
-// Водієві одразу підставляємо фільтри з його налаштувань
-function defaultFilters(user: User | null): typeof NO_FILTERS {
-  if (user?.role !== 'driver') return NO_FILTERS
-  return {
-    ...NO_FILTERS,
-    type: user.connectorType ?? '',
-    amenities: AMENITIES.filter((item) => user.defaultFilters[item]),
-  }
-}
-
-// Карта станцій: фільтри, список і карта
+// Мапа станцій. На комп'ютері: список ліворуч, мапа праворуч на всю висоту.
+// На телефоні: мапа на весь екран і висувна панель зі списком.
+// Вибране місто записано в адресі (/map?city=kyiv), тож посиланням можна поділитися
 export default function MapPage() {
-  const { t, local } = useSettings()
+  const { t } = useSettings()
   const format = useFormat()
-  const { data, error, reload } = useApi(() => api.getStations(), [], 30_000)
   const { user } = useAuth()
-  const [changed, setChanged] = useState<typeof NO_FILTERS | null>(null)
-  // Поки фільтрів не чіпали, діють ті, що за замовчуванням
-  const filters = useMemo(() => changed ?? defaultFilters(user), [changed, user])
-  const city = user?.city ?? 'lviv'
+  const { data, error, reload } = useApi(() => api.getStations(), [], 30_000)
+  const [query, setQuery] = useSearchParams()
+  const my = useMyLocation()
+  const isPhone = useMedia('(max-width: 56rem)')
+  const [snap, setSnap] = useState<Snap>('half')
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const change = (part: Partial<typeof NO_FILTERS>) => setChanged({ ...filters, ...part })
+  const listRef = useRef<HTMLDivElement>(null)
 
-  const all = data ?? []
-  const prices = all.map((station) => station.pricePerKwh)
-  const lowest = Math.floor(Math.min(...prices, 100))
-  const highest = Math.ceil(Math.max(...prices, 0))
+  // Поки фільтрів не чіпали, діють ті, що в налаштуваннях водія
+  const [changed, setChanged] = useState<Filters | null>(null)
+  const filters = useMemo(() => changed ?? defaultFilters(user), [changed, user])
+
+  // Місто з адреси важливіше. Якщо його немає, а місце людини відоме — показуємо «біля мене»
+  const cityInUrl = CITY_CODES.find((code) => code === query.get('city'))
+  const city: City | null = cityInUrl ?? (my.point ? null : (user?.city ?? 'lviv'))
+  // Звідки рахуємо відстань на картках: від людини або від центру міста
+  const from = my.point ?? cityCenter(city ?? 'lviv')
 
   // useMemo: не перемальовуємо позначки, якщо ні дані, ні фільтри не змінилися
-  const stations = useMemo(
-    () =>
-      (data ?? []).filter(
-        (station) =>
-          station.pricePerKwh <= (filters.maxPrice ?? Infinity) &&
-          filters.amenities.every((item) => station.amenities[item]) &&
-          // Усі умови має виконувати один і той самий конектор
-          station.connectors.some(
-            (connector) =>
-              (!filters.type || connector.type === filters.type) &&
-              connector.powerKw >= filters.power &&
-              (!filters.freeOnly || connector.status === 'free'),
-          ),
-      ),
+  const suitable = useMemo(
+    () => (data ?? []).filter((station) => matches(station, filters)),
     [data, filters],
   )
-  const selected = stations.find((station) => station.id === selectedId)
+  const near = my.point && !city ? nearbyStations(suitable, my.point) : null
+  const listed = near
+    ? near.stations
+    : byDistance(
+        suitable.filter((station) => station.city === city),
+        from,
+      )
+
+  // Куди дивиться мапа. Фільтри на це не впливають, щоб вона не стрибала
+  const view = useMemo(() => {
+    const all = data ?? []
+    if (city) {
+      const points = all.filter((station) => station.city === city)
+      return { key: data ? city : '', points: points.length ? points : [cityCenter(city)] }
+    }
+    return {
+      key: data ? `near ${my.point!.lat} ${my.point!.lng}` : '',
+      points: [my.point!, ...nearbyStations(all, my.point!).stations],
+    }
+  }, [data, city, my.point])
+
+  function chooseCity(next: City) {
+    setQuery({ city: next }, { replace: true })
+    setSelectedId(null)
+    listRef.current?.scrollTo(0, 0)
+  }
+
+  function chooseNearMe() {
+    // Доки місце невідоме, лишаємо попереднє місто
+    my.locate(() => {
+      setQuery({}, { replace: true })
+      setSelectedId(null)
+    })
+  }
+
+  // Натиснули картку: мапа покаже станцію. Якщо на телефоні мапу закрито списком, відкриваємо її
+  function selectCard(station: Station) {
+    setSelectedId(station.id)
+    if (snap === 'full') setSnap('half')
+  }
+
+  // Натиснули точку: підсвічуємо картку й прокручуємо список до неї
+  function selectPin(station: Station) {
+    if (!listed.some((item) => item.id === station.id)) {
+      setQuery({ city: station.city }, { replace: true }) // точка з іншого міста
+    }
+    setSelectedId(station.id)
+    if (snap === 'peek') setSnap('half')
+    // Чекаємо, доки React домалює список
+    setTimeout(() => {
+      const card = document.getElementById(`station-${station.id}`)
+      if (card) listRef.current?.scrollTo({ top: card.offsetTop - 12, behavior: 'smooth' })
+    }, 50)
+  }
+
+  // Скільки мапи закриває панель. Розмір екрана без шапки приблизно відомий
+  const screen = window.innerHeight - 73
+  const padding = isPhone
+    ? { top: 105, bottom: snap === 'peek' ? 72 : screen / 2 }
+    : { top: 60, bottom: 0 }
 
   return (
-    <div className="container page">
+    <div className={styles.screen}>
       <title>{`EVshare: ${t.pages.map}`}</title>
-      <h1>{t.pages.map}</h1>
-      <p className="lead">{t.map.lead}</p>
 
-      <div className={`card ${styles.filters}`} role="group" aria-label={t.map.filters}>
-        <label className="field">
-          {t.map.connector}
-          <select
-            value={filters.type}
-            onChange={(event) => change({ type: event.target.value as ConnectorType | '' })}
-          >
-            <option value="">{t.common.any}</option>
-            {CONNECTOR_TYPES.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field">
-          {t.map.power}
-          <select
-            value={filters.power}
-            onChange={(event) => change({ power: Number(event.target.value) })}
-          >
-            <option value={0}>{t.map.powerAny}</option>
-            {POWERS.map((power) => (
-              <option key={power} value={power}>
-                {t.map.powerFrom} {power} {t.station.kw}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field">
-          {t.map.maxPrice} {format.price(filters.maxPrice ?? highest)} {t.station.perKwh}
-          <input
-            type="range"
-            min={lowest}
-            max={highest}
-            step={0.5}
-            value={filters.maxPrice ?? highest}
-            onChange={(event) => {
-              const price = Number(event.target.value)
-              change({ maxPrice: price >= highest ? null : price })
-            }}
-          />
-        </label>
-
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={filters.freeOnly}
-            onChange={(event) => change({ freeOnly: event.target.checked })}
-          />
-          {t.map.freeOnly}
-        </label>
-
-        {AMENITIES.map((item) => (
-          <label key={item} className="check">
-            <input
-              type="checkbox"
-              checked={filters.amenities.includes(item)}
-              onChange={(event) =>
-                change({
-                  amenities: event.target.checked
-                    ? [...filters.amenities, item]
-                    : filters.amenities.filter((other) => other !== item),
-                })
-              }
-            />
-            {t.amenities[item]}
-          </label>
-        ))}
-
-        <button type="button" className="button button--outline" onClick={() => setChanged(NO_FILTERS)}>
-          {t.map.reset}
-        </button>
+      <div className={styles.tools}>
+        <CityBar city={city} my={my} onCity={chooseCity} onNearMe={chooseNearMe} />
+        {/* Лише на телефоні */}
+        <div className={styles.toggle} role="group" aria-label={t.map.view}>
+          <button type="button" aria-pressed={snap !== 'full'} onClick={() => setSnap('peek')}>
+            <Icon name="map" size={20} />
+            {t.map.map}
+          </button>
+          <button type="button" aria-pressed={snap === 'full'} onClick={() => setSnap('full')}>
+            <Icon name="list" size={20} />
+            {t.map.list}
+          </button>
+        </div>
       </div>
 
-      <p className={styles.count} aria-live="polite">
-        {data && `${t.map.found}: ${stations.length}`}
-      </p>
-      <DataState loading={!data} error={data ? null : error} onRetry={reload} />
-
-      <div className={styles.layout}>
+      <BottomSheet
+        snap={snap}
+        onSnap={setSnap}
+        scrollRef={listRef}
+        title={
+          <div className={styles.title}>
+            <h1>{t.pages.map}</h1>
+            <p aria-live="polite">{data && `${t.map.found}: ${listed.length}`}</p>
+          </div>
+        }
+      >
         <div className={styles.list}>
-          {data && !data.some((station) => isNearCity(city, station)) && (
-            <p>{t.map.emptyCity}</p>
+          <LocationError my={my} />
+          <MapFilters value={filters} onChange={setChanged} stations={data ?? []} />
+          <DataState loading={!data} error={data ? null : error} onRetry={reload} />
+          {near?.far && near.stations.length > 0 && <p>{t.map.farAway}</p>}
+          {data && listed.length === 0 && (
+            <p>{data.some((item) => !city || item.city === city) ? t.map.empty : t.map.emptyCity}</p>
           )}
-          {data && stations.length === 0 && <p>{t.map.empty}</p>}
-          {stations.map((station) => (
-            <div key={station.id} className={station.id === selectedId ? styles.selected : ''}>
-              <StationCard station={station} />
+          {listed.map((station) => (
+            <div key={station.id} id={`station-${station.id}`}>
+              <StationCard
+                station={station}
+                distance={`${format.distance(distanceKm(station, from))} ${my.point ? t.map.fromYou : t.map.fromCenter}`}
+                selected={station.id === selectedId}
+                onSelect={() => selectCard(station)}
+              />
             </div>
           ))}
         </div>
+      </BottomSheet>
 
-        <div className={styles.mapColumn}>
-          <div className={styles.mapBox}>
-            {/* key: коли користувач завантажився і його місто інше, карта відкривається наново */}
-            <StationMap
-              key={city}
-              stations={stations}
-              city={city}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-            />
-          </div>
-          <div className={`card ${styles.details}`} aria-live="polite">
-            {selected ? (
-              <>
-                <div>
-                  <h3>{local(selected.name)}</h3>
-                  <p className="muted">
-                    {t.station.free} {countFree(selected)} {t.station.of}{' '}
-                    {selected.connectors.length}, {format.price(selected.pricePerKwh)}{' '}
-                    {t.station.perKwh}
-                  </p>
-                </div>
-                <Link to={`/stations/${selected.id}`} className="button">
-                  {t.home.openStation}
-                </Link>
-              </>
-            ) : (
-              <p className="muted">{t.map.choose}</p>
-            )}
-          </div>
-        </div>
+      <div className={styles.map}>
+        {/* На мапі видно станції всіх міст: можна віддалити її й перейти в інше місто */}
+        <StationMap
+          stations={suitable}
+          view={view}
+          me={my.point}
+          selectedId={selectedId}
+          onSelect={selectPin}
+          padding={padding}
+        />
       </div>
     </div>
   )

@@ -16,6 +16,6 @@ export function createMap(element: HTMLElement, options?: L.MapOptions) {
 }
 
 // Кругла позначка; її кольори описано в global.css (клас pin)
-export function createPin(className: string, text = '') {
-  return L.divIcon({ className: `pin ${className}`, html: text, iconSize: [44, 44] })
+export function createPin(className: string, text = '', size = 44) {
+  return L.divIcon({ className: `pin ${className}`, html: text, iconSize: [size, size] })
 }

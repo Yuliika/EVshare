@@ -16,10 +16,15 @@ export function Layout() {
   return (
     <>
       <Header key={pathname} /* key закриває мобільне меню після переходу */ />
-      <main id="content" tabIndex={-1} style={{ minHeight: '65vh', outline: 'none' }}>
+      <main
+        id="content"
+        tabIndex={-1}
+        style={{ minHeight: pathname === '/map' ? 0 : '65vh', outline: 'none' }}
+      >
         <Outlet />
       </main>
-      <Footer />
+      {/* Мапа займає весь екран, підвал там зайвий */}
+      {pathname !== '/map' && <Footer />}
       <Notifications />
     </>
   )

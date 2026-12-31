@@ -20,7 +20,8 @@ export function LoginPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<Role>('driver')
+  // Роль можна підказати в адресі: /login?mode=register&role=owner
+  const [role, setRole] = useState<Role>(query.get('role') === 'owner' ? 'owner' : 'driver')
 
   // Сторінка, з якої нас сюди відправили (див. RequireRole)
   const from = (location.state as { from?: string } | null)?.from

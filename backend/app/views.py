@@ -94,6 +94,7 @@ def station_views(db: Session, stations: Iterable[Station]) -> list[StationOut]:
             owner_id=station.owner_id,
             name=station_name(station),
             address=station_address(station),
+            city=station.city,
             lat=station.latitude,
             lng=station.longitude,
             price_per_kwh=tariff.price_per_kwh,

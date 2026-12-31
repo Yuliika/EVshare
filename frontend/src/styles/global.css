@@ -232,7 +232,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   cursor: pointer;
 }
 
@@ -408,6 +408,32 @@ textarea {
   padding: 0.35rem 0.9rem;
 }
 
+/* Окреме посилання (не всередині речення): висота 44 px, щоб легко влучити пальцем */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+@media (max-width: 48rem) {
+  .table .button {
+    min-height: 2.75rem;
+  }
+
+  .table a:not(.button),
+  h3 > a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .table td:has(> a:not(.button)) {
+    padding-block: 0;
+  }
+}
+
 /* На телефоні кожен рядок таблиці стає окремою карткою,
    а назву стовпця беремо з атрибута data-label */
 @media (max-width: 48rem) {
@@ -525,6 +551,41 @@ textarea {
   background: var(--pin-closed);
 }
 
+/* Де зараз людина */
+.pin--me {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-color: #fff;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-2) 30%, transparent);
+  cursor: default;
+}
+
+/* ---------- Плавна поява під час прокручування (Reveal.tsx) ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(1.5rem);
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.5s ease-out;
+}
+
+.reveal--seen {
+  opacity: 1;
+  transform: none;
+}
+
+/* Іконка в кольоровому квадраті */
+.icon-box {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--ok-text);
+}
+
 /* Текст лише для програм читання з екрана */
 .visually-hidden {
   position: absolute;
@@ -541,5 +602,10 @@ textarea {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
   }
 }

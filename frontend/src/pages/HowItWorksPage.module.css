@@ -1,31 +1,149 @@
+/* ---------- Вкладки ---------- */
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 2rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.4rem 1.25rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  background: var(--accent-soft);
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ownerLead {
+  margin-top: 1.5rem;
+}
+
+/* ---------- Кроки: іконки нанизано на вертикальну лінію ---------- */
 .steps {
   display: grid;
-  gap: 1.5rem;
-  max-width: 44rem;
+  gap: 1.25rem;
+  max-width: 48rem;
+  margin-block: 2rem;
 }
 
 .steps li {
+  position: relative;
   display: grid;
-  grid-template-columns: 2.5rem 1fr;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 1.75rem);
 }
 
-.number {
-  color: var(--link);
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1;
+.steps li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  inset-block: 50% calc(-50% - 1.25rem);
+  inset-inline-start: 1.5625rem;
+  border-inline-start: 2px dashed var(--control-border);
+}
+
+/* Непрозоре тло ховає лінію за іконкою */
+.icon {
+  position: relative;
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) var(--bg);
+}
+
+.steps :global(.card) {
+  padding: 1.1rem 1.35rem;
+}
+
+.steps h2 {
+  margin-bottom: 0.35rem;
+  font-size: 1.2rem;
+}
+
+/* ---------- Схема бронювання ---------- */
+.section {
+  margin-top: clamp(3rem, 7vw, 5rem);
+}
+
+.section > h2 {
+  margin-bottom: 1.75rem;
+}
+
+.process {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.process li {
+  position: relative;
+}
+
+.node {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.process h3 {
+  margin-block: 1rem 0.4rem;
+}
+
+/* Лінія між вузлами, якою «біжить струм» */
+.process li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 1.9rem;
+  inset-inline: 4.75rem -0.75rem;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--accent-2) 0 10px, transparent 10px 20px);
+  background-size: 20px 100%;
+  animation: run 1.2s linear infinite;
+}
+
+:global([dir='rtl']) .process li::after {
+  animation-direction: reverse;
+}
+
+@keyframes run {
+  to {
+    background-position-x: 20px;
+  }
 }
 
 .statuses {
-  max-width: 44rem;
   margin: 0;
+  padding: 0.5rem 1.35rem;
 }
 
 .statuses div {
   display: grid;
-  grid-template-columns: 10rem 1fr;
+  grid-template-columns: 13rem 1fr;
   gap: 0.25rem 1rem;
   padding-block: 0.9rem;
+}
+
+.statuses div + div {
   border-top: 1px solid var(--border);
 }
 
@@ -33,12 +151,73 @@
   margin: 0;
 }
 
-.owner {
-  max-width: 44rem;
-  margin-bottom: 1.5rem;
+.safety {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.75rem 2.5rem;
+}
+
+.safety li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1.1rem;
+}
+
+.safety p {
+  margin-top: 0.3rem;
+}
+
+/* На телефоні схема йде згори вниз */
+@media (max-width: 56rem) {
+  .process {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .process li {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    column-gap: 1.1rem;
+  }
+
+  .process h3 {
+    align-self: end;
+    margin-block: 0.4rem 0.2rem;
+  }
+
+  .node {
+    grid-row: span 2;
+  }
+
+  .process li:not(:last-child)::after {
+    inset-block: 4.5rem -1.25rem;
+    inset-inline: 1.875rem auto;
+    width: 4px;
+    height: auto;
+    background: repeating-linear-gradient(180deg, var(--accent-2) 0 10px, transparent 10px 20px);
+    background-size: 100% 20px;
+    animation-name: run-down;
+    animation-direction: normal;
+  }
+}
+
+@keyframes run-down {
+  to {
+    background-position-y: 20px;
+  }
 }
 
 @media (max-width: 36rem) {
+  .tabs {
+    display: flex;
+  }
+
+  .tabs button {
+    flex: 1 1 9rem;
+    justify-content: center;
+    padding-inline: 0.75rem;
+  }
+
   .statuses div {
     grid-template-columns: 1fr;
   }

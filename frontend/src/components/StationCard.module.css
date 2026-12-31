@@ -1,40 +1,177 @@
 .card {
-  position: relative;
-  padding: 1.25rem 1.25rem 0.7rem;
-  transition: border-color 0.15s;
+  position: relative; /* для посилання, розтягнутого на всю картку */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .card:hover {
   border-color: var(--control-border);
+  box-shadow: var(--shadow);
 }
 
-.top {
+.selected,
+.selected:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Рамка фокуса — навколо всієї картки, а не лише назви */
+.card:has(.name:focus-visible) {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.photo {
+  position: relative;
+  min-height: 6.5rem;
+}
+
+/* На широкій картці малюнок вищий, і колонка не обрізається (відсоток рахується від ширини) */
+.photo::before {
+  content: '';
+  display: block;
+  padding-top: 28.75%;
+}
+
+.state {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--card);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Кружечок стану */
+.state::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--dot);
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.free {
+  --dot: var(--ok);
+  color: var(--ok-text);
+}
+
+.busy {
+  --dot: var(--danger);
+  color: var(--danger-text);
+}
+
+.fault {
+  --dot: var(--danger);
+  color: var(--text-muted);
+}
+
+/* Порожній кружечок відрізняє несправну станцію від зайнятої */
+.fault::before {
+  background: transparent;
+}
+
+.closed {
+  --dot: var(--control-border);
+  color: var(--text-muted);
+}
+
+.body {
+  flex: 1;
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  flex-direction: column;
+  padding: 1rem 1.1rem 1.1rem;
 }
 
 .name {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
 
-/* Розтягує посилання на всю картку, щоб її можна було натиснути будь-де */
+.name:focus-visible {
+  outline: none;
+}
+
+/* Розтягує натискання на всю картку */
 .name::after {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 14px;
 }
 
-.price {
+.address {
+  margin-top: 0.2rem;
+  font-size: 0.95rem;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1.1rem;
+  margin-block: 0.8rem;
   color: var(--text-muted);
-  font-size: 0.9rem;
-  white-space: nowrap;
+  font-size: 0.95rem;
 }
 
-.price strong {
+.facts strong {
   color: var(--text);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.types li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.types .typeFree {
+  color: var(--text);
+}
+
+.typeFree svg {
+  color: var(--ok-text);
+}
+
+/* Лежить над розтягнутою назвою, тому натискається окремо */
+.open {
+  position: relative;
+  flex-grow: 1;
 }

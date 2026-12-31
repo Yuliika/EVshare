@@ -2,7 +2,7 @@
 
 Звичайно тести працюють у тимчасовій базі SQLite в пам'яті: SQL Server для них не потрібен.
 Щоб перевірити на SQL Server, створіть окрему порожню базу evshare_test і вкажіть її в
-змінній TEST_DATABASE_URL (як саме, див. README). Дані в ній стираються після кожного тесту!
+змінній TEST_DATABASE_URL (mssql+pyodbc://@localhost/evshare_test?driver=ODBC+Driver+18+for+SQL+Server&Trusted_Connection=yes&TrustServerCertificate=yes). Дані в ній стираються після кожного тесту!
 """
 
 import os

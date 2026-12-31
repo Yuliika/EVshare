@@ -60,6 +60,7 @@ class Station(Base):
     address_en: Mapped[str] = mapped_column(Unicode(120))
     latitude: Mapped[Decimal] = mapped_column(Numeric(8, 5))
     longitude: Mapped[Decimal] = mapped_column(Numeric(8, 5))
+    city: Mapped[str] = mapped_column(String(20), default="lviv")  # код зі списку в cities.py
     # Список виду [{"number": 1, "type": "CCS2", "powerKw": 120}]
     connectors: Mapped[list[dict]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=lambda: clock.now())

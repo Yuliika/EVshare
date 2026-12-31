@@ -44,8 +44,12 @@
   --warn-text: #fbbf24;
   --danger: #f87171; /* зайнято, аварія, помилка */
   --danger-text: #f87171;
-  --map-park: #14432f;
-  --map-road: #334155;
+  /* Малюнки: головна й заглушки станцій */
+  --hero: linear-gradient(135deg, #0b1120 20%, #0c2a3a 60%, #0d3b2a);
+  --art-green: #14432f;
+  --art-blue: #12384f;
+  --art-post: #f1f5f9;
+  --art-dark: #0b1120;
 }
 
 /* Світла */
@@ -69,6 +73,9 @@
   --warn-text: #92400e;
   --danger: #f87171;
   --danger-text: #b91c1c;
-  --map-park: #bbf0cd;
-  --map-road: #cbd5e1;
+  --hero: linear-gradient(135deg, #f1f5f9 15%, #d5ecfa 60%, #c5f2d5);
+  --art-green: #bbf0cd;
+  --art-blue: #c6e6f8;
+  --art-post: #1e293b;
+  --art-dark: #0b1120;
 }
