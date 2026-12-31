@@ -24,56 +24,54 @@
 ## З чого зроблено
 
 - `frontend/`: сайт на React і TypeScript
-- `backend/`: сервер на Python (FastAPI)
+- `backend/`: сервер на Node.js (TypeScript, Express)
 - `database/`: база даних SQL Server 2022
 
 ## Як встановити
 
-Потрібні Node.js, Python 3.12, SQL Server 2022 та ODBC Driver 18.
+Потрібні [Node.js](https://nodejs.org) 22 або новіший і SQL Server 2022 (разом із командою `sqlcmd`).
 
-База даних:
+**1. SQL Server.** Сервер заходить у базу за логіном і паролем через TCP. Один раз увімкніть це:
 
-```powershell
-sqlcmd -S localhost -E -b -f 65001 -i database/schema.sql
-sqlcmd -S localhost -E -b -f 65001 -i database/seed.sql
-sqlcmd -S localhost -E -I -b -f 65001 -i database/seed_cities.sql
-```
+- SSMS → правою кнопкою на сервері → Properties → Security → **SQL Server and Windows Authentication mode**;
+- SQL Server Configuration Manager → Protocols for MSSQLSERVER → **TCP/IP** → Enable (порт 1433);
+- там само перезапустіть службу SQL Server (MSSQLSERVER).
 
-Сервер:
+**2. Пакети.** У папці проєкту:
 
 ```powershell
-cd backend
-py -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env
+npm run install:all
 ```
 
-У файлі `backend/.env` впишіть у `JWT_SECRET` довгий випадковий рядок.
-
-Сайт (з папки проєкту):
+**3. Налаштування.** Скопіюйте зразок:
 
 ```powershell
-cd frontend
-npm install
+copy backend\.env.example backend\.env
 ```
+
+У файлі `backend/.env` впишіть `DB_PASSWORD` (придумайте свій) і `JWT_SECRET` (довгий випадковий рядок).
+
+**4. База даних.** Команда створить базу з тестовими даними, логін `evshare` і окрему базу для тестів:
+
+```powershell
+npm run db:setup
+```
+
+Логін `evshare` може лише читати, додавати, змінювати й видаляти рядки. Команду можна запускати повторно: наявні дані не зміняться.
 
 ## Як запустити
 
-У першому терміналі:
-
 ```powershell
-cd backend
-.venv\Scripts\python -m uvicorn app.main:app --reload
-```
-
-У другому:
-
-```powershell
-cd frontend
 npm run dev
 ```
 
-Відкрийте http://localhost:5173
+Запустяться сервер і сайт разом. Відкрийте http://localhost:5173
+
+Інші команди:
+
+- `npm run build`: зібрати сервер і сайт
+- `npm run start`: запустити лише зібраний сервер (http://127.0.0.1:8000)
+- `npm run test`: автотести в окремій базі `evshare_test`
 
 ## Тестові користувачі
 
@@ -82,10 +80,3 @@ npm run dev
 - водій: `driver@evshare.test`
 - власник: `owner@evshare.test`
 - адміністратор: `admin@evshare.test`
-
-## Тести
-
-```powershell
-cd backend
-.venv\Scripts\python -m pytest
-```

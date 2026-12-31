@@ -6,7 +6,7 @@ export interface Point {
 }
 
 // Центри міст, на яких може відкриватися мапа: широта й довгота.
-// Такий самий список має сервер (backend/app/cities.py)
+// Такий самий список має сервер (backend/src/cities.ts)
 export const CITIES: Record<City, [number, number]> = {
   lviv: [49.8397, 24.0297],
   kyiv: [50.4501, 30.5234],

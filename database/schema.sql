@@ -14,7 +14,7 @@ IF DB_ID(N'evshare_db') IS NULL
 GO
 
 -- Хто лише читає, не чекає на того, хто саме змінює дані, а бачить останню збережену версію.
--- Від подвійного бронювання захищають окремі замки, див. backend/app/database.py
+-- Від подвійного бронювання захищають окремі замки, див. backend/src/db.ts
 IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'evshare_db' AND is_read_committed_snapshot_on = 0)
   ALTER DATABASE evshare_db SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
 GO

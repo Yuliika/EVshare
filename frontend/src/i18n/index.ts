@@ -1,7 +1,7 @@
 // Мови сайту. Щоб додати нову:
 //   1. скопіюйте locales/en.ts, назвіть файл кодом мови й перекладіть тексти;
 //   2. додайте рядок у список LANGUAGES нижче;
-//   3. дозвольте цей код на сервері: SettingsIn у backend/app/schemas.py.
+//   3. дозвольте цей код на сервері: settingsBody у backend/src/schemas.ts.
 import type { Dictionary } from './locales/uk'
 
 export type { Dictionary }

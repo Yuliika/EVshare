@@ -1,7 +1,7 @@
 // Єдині двері до даних. Сторінки беруть усе лише звідси:
 //   import { api } from '../api'
 //   const stations = await api.getStations()
-// Самі дані надсилає сервер FastAPI (папка backend), запити до нього — у client.ts
+// Самі дані надсилає сервер на Node.js (папка backend), запити до нього — у client.ts
 import * as account from './account'
 import * as admin from './admin'
 import * as auth from './auth'
