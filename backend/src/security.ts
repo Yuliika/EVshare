@@ -1,7 +1,7 @@
 // Паролі, токени входу й перевірка ролей
 import { createHash } from 'node:crypto'
 import bcrypt from 'bcrypt'
-import type { RequestHandler, Response } from 'express'
+import type { Request, RequestHandler, Response } from 'express'
 import jwt from 'jsonwebtoken'
 import { config } from './config.js'
 import { AppError, invalidData } from './errors.js'
@@ -56,6 +56,9 @@ export function auth(role?: User['role']): RequestHandler {
     next()
   }
 }
+
+// Для сторінок, відкритих усім: водій, який увійшов, побачить більше, а гість — загальне
+export const maybeUser = (req: Request) => userByToken(req.headers.authorization)
 
 // Хто надіслав запит. Працює лише після auth()
 export const currentUser = (res: Response): User => res.locals.user

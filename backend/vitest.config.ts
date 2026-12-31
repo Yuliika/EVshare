@@ -11,10 +11,11 @@ export default defineConfig({
     testTimeout: 20_000,
     // Ці значення важливіші за файл .env. Логін і пароль бази беруться з .env
     env: {
-      DB_NAME: 'evshare_test',
+      DB_NAME: process.env.TEST_DB ?? 'evshare_test',
       JWT_SECRET: 'test-secret-' + 'x'.repeat(32),
       ALLOW_ADMIN_REGISTRATION: 'false',
       CHARGING_SPEED: '60',
+      IDLE_MAX_MINUTES: '60',
       UPLOAD_DIR: mkdtempSync(path.join(os.tmpdir(), 'evshare-test-')), // не чіпаємо справжні аватарки
     },
   },

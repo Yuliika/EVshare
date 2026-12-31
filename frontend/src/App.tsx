@@ -11,6 +11,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { PropertyPage } from './pages/PropertyPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
 import { StationPage } from './pages/StationPage'
 
@@ -18,6 +19,7 @@ import { StationPage } from './pages/StationPage'
 // Так бібліотека карт не сповільнює головну
 const MapPage = lazy(() => import('./pages/MapPage'))
 const OwnerPage = lazy(() => import('./pages/OwnerPage'))
+const OwnerPropertyPage = lazy(() => import('./pages/OwnerPropertyPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 
 // Список адрес сайту: яка адреса яку сторінку показує й кому вона доступна
@@ -29,6 +31,7 @@ export function App() {
           {/* Для всіх */}
           <Route index element={<HomePage />} />
           <Route path="map" element={<MapPage />} />
+          <Route path="properties/:propertyId" element={<PropertyPage />} />
           <Route path="stations/:stationId" element={<StationPage />} />
           <Route path="how-it-works" element={<HowItWorksPage />} />
           <Route path="login" element={<LoginPage />} />
@@ -44,6 +47,7 @@ export function App() {
           {/* Для власника станції */}
           <Route element={<RequireRole role="owner" />}>
             <Route path="owner" element={<OwnerPage />} />
+            <Route path="owner/properties/:propertyId" element={<OwnerPropertyPage />} />
           </Route>
 
           {/* Для адміністратора */}

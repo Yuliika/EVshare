@@ -4,7 +4,6 @@ import { SaveStatus } from '../../components/SaveStatus'
 import { Switch } from '../../components/Switch'
 import { useSettings } from '../../settings/SettingsContext'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 // Водій: з якими фільтрами відкривати карту
 export function FiltersSection() {
@@ -14,8 +13,8 @@ export function FiltersSection() {
   if (!user) return null
 
   return (
-    <div className={`card ${styles.block}`}>
-      <p className="muted">{t.amenities.hint}</p>
+    <div className="panel">
+      <p className="text-muted">{t.amenities.hint}</p>
       <div>
         {AMENITIES.map((item) => (
           <Switch

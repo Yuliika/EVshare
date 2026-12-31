@@ -8,14 +8,18 @@ import * as auth from './auth'
 import * as bookings from './bookings'
 import * as owner from './owner'
 import * as payments from './payments'
+import * as properties from './properties'
 import * as sessions from './sessions'
 import * as stations from './stations'
+import * as waitlist from './waitlist'
 
 export const api = {
   ...auth,
   ...account,
   ...payments,
+  ...properties,
   ...stations,
+  ...waitlist,
   ...bookings,
   ...sessions,
   ...owner,

@@ -1,0 +1,95 @@
+/* Стилі карти. Їх завантажують лише сторінки з картою (див. components/leaflet.ts).
+   Leaflet сам створює позначки на карті, тому їм потрібні звичайні класи */
+@import 'leaflet/dist/leaflet.css' layer(base);
+
+@layer components {
+  .map {
+    direction: ltr; /* Leaflet не вміє письма справа наліво */
+    isolation: isolate; /* шари Leaflet не перекривають мобільне меню */
+    width: 100%;
+    background: var(--card);
+  }
+
+  /* Карта на всю сторінку. Кнопки масштабу праворуч унизу, на телефоні їх немає */
+  .map--page {
+    height: 100%;
+  }
+
+  .map--page .leaflet-top.leaflet-left {
+    inset: auto 0.75rem 1.75rem auto;
+  }
+
+  .map--page .leaflet-control-zoom a {
+    width: 2.75rem;
+    height: 2.75rem;
+    line-height: 2.75rem;
+  }
+
+  @media (width < 56rem) {
+    .map--page .leaflet-top.leaflet-left {
+      display: none;
+    }
+
+    .map--page .leaflet-bottom.leaflet-right {
+      bottom: 4.6rem;
+    }
+  }
+
+  /* Темна тема: перефарбовуємо світлий малюнок карти */
+  [data-theme='dark'] .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) saturate(0.4) brightness(1.05) contrast(0.85);
+  }
+
+  .pin {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 3px solid var(--card);
+    border-radius: 50%;
+    color: var(--pin-text);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: box-shadow 0.15s;
+  }
+
+  .pin:hover {
+    box-shadow: 0 0 0 2px var(--text-muted);
+  }
+
+  .pin--selected,
+  .pin[aria-pressed='true'] {
+    box-shadow: 0 0 0 3px var(--text);
+  }
+
+  .pin--free {
+    background: var(--ok);
+  }
+
+  .pin--busy {
+    background: var(--danger);
+  }
+
+  .pin--fault {
+    border-color: var(--danger);
+    background: var(--card);
+    color: var(--danger-text);
+  }
+
+  .pin--closed {
+    background: var(--pin-closed);
+  }
+
+  /* Де зараз людина */
+  .pin--me {
+    width: 1.35rem;
+    height: 1.35rem;
+    border-color: #fff;
+    background: var(--accent-2);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-2) 30%, transparent);
+    cursor: default;
+  }
+}

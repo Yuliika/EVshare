@@ -1,10 +1,19 @@
 // Перетворює записи бази на відповіді для сайту. Форма відповідей описана
 // ще й на сайті: frontend/src/api/types.ts. Час у JSON має вигляд "2027-01-15T10:30:00.000Z"
-import { readNow, type FullSession } from './charging.js'
+import { readNow, type FullSession, type Reading } from './charging.js'
 import { addMinutes, clock, toLocal, weekday } from './clock.js'
 import { EARLY_START_MINUTES } from './config.js'
 import { query, type Tx } from './db.js'
-import { connectorOf, dayOf, powerOf, type Booking, type Station, type User } from './models.js'
+import {
+  connectorOf,
+  dayOf,
+  loadStations,
+  powerOf,
+  type Booking,
+  type Property,
+  type Station,
+  type User,
+} from './models.js'
 import { connectorKey, connectorStatuses } from './rules.js'
 import { notificationSettings, paymentSettings, stationFilters, type DayHours } from './schemas.js'
 
@@ -33,8 +42,20 @@ export const userView = (user: User) => ({
 
 // ---------- Станції ----------
 
-export const stationName = (station: Station) => ({ uk: station.name_uk, en: station.name_en })
-const stationAddress = (station: Station) => ({ uk: station.address_uk, en: station.address_en })
+// Назва паркомісця складається з об'єкта й номера: «ЖК «Левова брама», місце 3»
+export const stationName = ({ property, spot_number }: Station) => ({
+  uk: `${property.name_uk}, місце ${spot_number}`,
+  en: `${property.name_en}, spot ${spot_number}`,
+})
+const address = (item: Property) => ({ uk: item.address_uk, en: item.address_en })
+
+// Коротко про об'єкт. Без коду шлагбаума: це бачать усі
+export const propertyBrief = (property: Property) => ({
+  id: property.id,
+  name: { uk: property.name_uk, en: property.name_en },
+  type: property.type,
+  accessMode: property.access_mode,
+})
 
 // 510 хвилин → «08:30», а північ наприкінці доби → «24:00»
 const timeText = (minutes: number) =>
@@ -57,6 +78,9 @@ export function stationSettings(station: Station) {
     pricePerKwh: tariff.price_per_kwh,
     sessionFee: tariff.session_fee,
     idleFee: tariff.idle_fee,
+    graceMinutes: tariff.grace_minutes,
+    spotNumber: station.spot_number,
+    chargingOnly: station.charging_only,
     hours: stationHours(station),
     accessInstructions: station.access_instructions,
     gateCode: station.gate_code,
@@ -78,14 +102,18 @@ export async function stationViews(tx: Tx, stations: Station[]) {
     return {
       id: station.id,
       ownerId: station.owner_id,
+      property: propertyBrief(station.property),
+      spotNumber: station.spot_number,
+      chargingOnly: station.charging_only,
       name: stationName(station),
-      address: stationAddress(station),
+      address: address(station.property),
       city: station.city,
       lat: station.latitude,
       lng: station.longitude,
       pricePerKwh: tariff.price_per_kwh,
       sessionFee: tariff.session_fee,
       idleFee: tariff.idle_fee,
+      graceMinutes: tariff.grace_minutes,
       // Спрощено: години першого робочого дня
       schedule: { days: hours.map((item) => item.day), open: hours[0].open, close: hours[0].close },
       hours,
@@ -99,6 +127,42 @@ export async function stationViews(tx: Tx, stations: Station[]) {
       })),
     }
   })
+}
+
+// Об'єкти разом із місцями. canBook: чи може бронювати саме цей користувач
+// (null — невідомо, бо людина не увійшла або вона не водій)
+export async function propertyViews(tx: Tx, properties: Property[], user?: User) {
+  const list = JSON.stringify(properties.map((property) => property.id))
+  const stations = await loadStations(
+    tx,
+    's.property_id IN (SELECT CAST(value AS INT) FROM OPENJSON(@list))',
+    { list },
+  )
+  const views = Map.groupBy(await stationViews(tx, stations), (view) => view.property.id)
+  const memberOf = new Set(
+    user?.role === 'driver'
+      ? (
+          await query<{ property_id: number }>(tx, 'SELECT property_id FROM property_members WHERE user_id = @id', {
+            id: user.id,
+          })
+        ).map((row) => row.property_id)
+      : [],
+  )
+  return properties.map((property) => ({
+    ...propertyBrief(property),
+    ownerId: property.owner_id,
+    address: address(property),
+    description: { uk: property.description_uk, en: property.description_en },
+    city: property.city,
+    lat: property.latitude,
+    lng: property.longitude,
+    hasGateCode: property.gate_code !== '', // сам код видно лише після бронювання
+    canBook: user?.role === 'driver' ? property.access_mode === 'public' || memberOf.has(property.id) : null,
+    // Місця за номером: 2 стоїть перед 10
+    stations: (views.get(property.id) ?? []).sort((a, b) =>
+      a.spotNumber.localeCompare(b.spotNumber, 'uk', { numeric: true }),
+    ),
+  }))
 }
 
 // Для кожної станції: кількість завершених зарядок і скільки за них заплатили
@@ -121,8 +185,10 @@ export function placeView(station: Station, connectorNumber: number) {
   return {
     station: {
       id: station.id,
+      property: propertyBrief(station.property),
+      spotNumber: station.spot_number,
       name: stationName(station),
-      address: stationAddress(station),
+      address: address(station.property),
       lat: station.latitude,
       lng: station.longitude,
     },
@@ -145,13 +211,24 @@ export function bookingView(booking: Booking, station: Station, sessionId: numbe
     pricePerKwh: booking.price_per_kwh,
     sessionFee: booking.session_fee,
     idleFee: booking.idle_fee,
+    graceMinutes: booking.grace_minutes,
     sessionId,
     // Код шлагбаума бачить лише водій, чиє бронювання підтверджено й ще діє
     access:
       booking.status === 'confirmed'
-        ? { instructions: station.access_instructions, gateCode: station.gate_code }
+        ? {
+            instructions: station.access_instructions || station.property.access_instructions,
+            gateCode: station.gate_code || station.property.gate_code,
+          }
         : null,
   }
+}
+
+// charging: заряджається, grace: стоїть безкоштовно, idle: іде плата за простій, done: авто забрали
+export function sessionStage({ session, booking }: FullSession, reading: Reading | null) {
+  if (session.status !== 'active' || !reading) return 'done'
+  if (!reading.full) return 'charging'
+  return reading.idleMinutes > booking.grace_minutes ? 'idle' : 'grace'
 }
 
 export function sessionView(full: FullSession, now: Date) {
@@ -165,6 +242,7 @@ export function sessionView(full: FullSession, now: Date) {
     bookingId: booking.id,
     startedAt: session.started_at,
     active,
+    stage: sessionStage(full, live),
     percent: live ? live.percent : session.end_percent,
     powerKw: live ? live.powerKw : 0,
     energyKwh: live ? live.energyKwh : session.energy_kwh,
@@ -172,6 +250,7 @@ export function sessionView(full: FullSession, now: Date) {
     pricePerKwh: session.price_per_kwh,
     sessionFee: session.session_fee,
     idleFee: booking.idle_fee,
+    graceMinutes: booking.grace_minutes,
     idleMinutes: live ? live.idleMinutes : session.idle_minutes,
     idleCost: live ? live.idleCost : session.idle_cost,
     cost: live ? live.cost : session.total_cost,

@@ -20,6 +20,7 @@ const PATHS = {
   tag: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
   route: 'M6 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2.5H4zM10 21h4M12 3v2',
   chevron: 'M6 9l6 6 6-6',
 } as const
 
@@ -28,7 +29,7 @@ export type IconName = keyof typeof PATHS
 // Іконка завжди стоїть поруч із написом, тому для програм читання вона прихована
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className="flex-none">
       <path
         d={PATHS[name]}
         fill="none"

@@ -1,6 +1,7 @@
 // Перевірка даних, які надсилає сайт. Якщо щось не так, сервер відповідає 422
 import { z } from 'zod'
 import { CITIES } from './cities.js'
+import { GRACE_MINUTES } from './config.js'
 import { invalidData } from './errors.js'
 
 // Перевіряє дані за схемою. У відповідь називаємо лише поля: самі значення
@@ -35,6 +36,10 @@ export const stationsQuery = z.object({
   freeOnly: z.stringbool().default(false),
 })
 
+export const propertiesQuery = z.object({ city: city.optional() })
+export const propertySlotsQuery = z.object({ date: z.iso.date(), connectorType: connectorType.optional() })
+export const memberParam = z.object({ id: z.coerce.number().pipe(id), userId: z.coerce.number().pipe(id) })
+
 export const slotsQuery = z.object({ connectorId: z.coerce.number().pipe(id), date: z.iso.date() })
 
 // ---------- Вхід і профіль ----------
@@ -65,7 +70,8 @@ export const profileBody = z.object({
 
 const notificationCode = z.enum([
   // водієві
-  'charge80', 'charge100', 'interrupted', 'tenMinutes', 'requestApproved', 'requestRejected',
+  'bookingConfirmed', 'requestApproved', 'requestRejected', 'chargingStarted', 'tenMinutes', 'charge80', 'charge100',
+  'freeSpot', 'idleStarted', 'spotReleased', 'interrupted', 'queueTurn',
   // власникові
   'newRequest', 'carConnected', 'chargingFinished', 'fundsCredited',
 ])
@@ -74,7 +80,7 @@ export type NotificationCode = z.infer<typeof notificationCode>
 export const notificationSettings = z.object({
   push: z.boolean().default(true),
   sms: z.boolean().default(false),
-  muted: z.array(notificationCode).max(10).default([]), // про що не повідомляти
+  muted: z.array(notificationCode).max(notificationCode.options.length).default([]), // про що не повідомляти
 })
 
 // Зручності станції. Такі самі прапорці має і фільтр на мапі
@@ -126,22 +132,42 @@ export const tariffBody = z.object({
 })
 export type Tariff = z.infer<typeof tariffBody>
 
+// Пільговий час: до 4 годин
+const graceMinutes = z.number().int().min(0).max(240)
+const spotNumber = filled(10)
+const connectors = z
+  .array(z.object({ type: connectorType, powerKw: z.number().positive().max(400) }))
+  .min(1)
+  .max(50)
+
+// Нове паркомісце в наявному об'єкті: адреса й місце на мапі ті самі, що в об'єкта
+export const spotBody = tariffBody.extend({
+  propertyId: id,
+  spotNumber: spotNumber.optional(), // не вказали — візьмемо наступний номер
+  chargingOnly: z.boolean().default(true),
+  sessionFee: z.number().min(0).max(1000).default(0),
+  idleFee: z.number().min(0).max(100).default(0),
+  graceMinutes: graceMinutes.default(GRACE_MINUTES),
+  connectors,
+})
+
+// Окрема станція без об'єкта: для неї сервер сам створить об'єкт із такою самою назвою
 export const stationBody = tariffBody.extend({
   name: filled(60),
   address: filled(120),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   city: city.nullable().optional(), // не вказали — візьмемо найближче до точки
-  connectors: z
-    .array(z.object({ type: connectorType, powerKw: z.number().positive().max(400) }))
-    .min(1)
-    .max(50),
+  connectors,
 })
 
 export const stationSettingsBody = z.object({
   pricePerKwh: price,
   sessionFee: z.number().min(0).max(1000),
   idleFee: z.number().min(0).max(100),
+  graceMinutes: graceMinutes.default(GRACE_MINUTES),
+  spotNumber: spotNumber.optional(),
+  chargingOnly: z.boolean().optional(),
   hours: z.array(dayHours).min(1).max(7),
   accessInstructions: text(500),
   gateCode: text(20),
@@ -152,11 +178,43 @@ export const stationSettingsBody = z.object({
   isGuarded: z.boolean(),
 })
 
+// ---------- Об'єкти ----------
+
+export const propertyBody = z.object({
+  name: filled(60),
+  type: z.enum(['residential', 'business']),
+  address: filled(120),
+  description: text(500),
+  accessMode: z.enum(['public', 'members']),
+  accessInstructions: text(500),
+  gateCode: text(20),
+})
+export const newPropertyBody = propertyBody.extend({
+  city,
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+})
+
+// Тариф одразу для всіх місць об'єкта
+export const propertyTariffBody = z.object({
+  pricePerKwh: price,
+  sessionFee: z.number().min(0).max(1000),
+  idleFee: z.number().min(0).max(100),
+  graceMinutes,
+})
+export const memberBody = z.object({ email: z.string().trim().toLowerCase().max(255) })
+export const releaseBody = z.object({ connectorId: id })
+
 // ---------- Бронювання й зарядка ----------
 
 export const bookingBody = z.object({
   stationId: id,
   connectorId: id,
   start: z.iso.datetime({ offset: true }).transform((value) => new Date(value)), // час із поясом
+})
+export const waitlistBody = z.object({
+  propertyId: id,
+  start: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+  connectorType: connectorType.nullable().default(null), // null — підійде будь-який
 })
 export const sessionBody = z.object({ bookingId: id })

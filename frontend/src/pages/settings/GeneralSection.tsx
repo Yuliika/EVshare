@@ -1,12 +1,12 @@
 import type { City, RouteApp, SettingsInput } from '../../api'
 import { useAuth } from '../../auth/AuthContext'
+import { OptionCard } from '../../components/OptionCard'
 import { SaveStatus } from '../../components/SaveStatus'
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n'
 import { THEMES, useSettings } from '../../settings/SettingsContext'
 import { CITY_CODES } from '../../utils/cities'
 import { ROUTE_APPS } from '../../utils/route'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 // Загальне: мова, тема, програма для маршруту, місто.
 // Гість бачить лише мову й тему, вони зберігаються в браузері
@@ -20,63 +20,57 @@ export function GeneralSection() {
 
   return (
     <>
-      <fieldset className={`card ${styles.block}`}>
+      <fieldset className="panel">
         <h3 id="theme-title">{t.settings.theme}</h3>
-        <div className={styles.options} role="radiogroup" aria-labelledby="theme-title">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3" role="radiogroup" aria-labelledby="theme-title">
           {THEMES.map((item) => (
-            <label key={item} className={styles.option}>
-              <span className={styles.previews} aria-hidden="true">
+            <OptionCard
+              key={item}
+              name="theme"
+              checked={theme === item}
+              onChange={() => {
+                setTheme(item)
+                saveForUser({ theme: item })
+              }}
+              text={t.settings.themes[item]}
+            >
+              <span className="flex" aria-hidden="true">
                 {/* data-theme вмикає кольори цієї теми лише всередині зразка */}
                 {(item === 'auto' ? ['light', 'dark'] : [item]).map((colors) => (
-                  <span key={colors} data-theme={colors} className={styles.preview}>
-                    <span className={styles.previewCard}>
-                      <span className={styles.previewButton} />
-                      <span className={styles.previewDot} />
+                  <span key={colors} data-theme={colors} className="flex-1 bg-page px-3 pt-3">
+                    <span className="flex h-10.5 items-center justify-between gap-1.5 rounded-t-[7px] border border-b-0 border-line bg-card px-2.5">
+                      <span className="h-3.5 w-[45%] rounded-sm bg-accent" />
+                      <span className="size-2.75 rounded-full bg-accent-2" />
                     </span>
                   </span>
                 ))}
               </span>
-              <span className={styles.label}>
-                <input
-                  type="radio"
-                  name="theme"
-                  checked={theme === item}
-                  onChange={() => {
-                    setTheme(item)
-                    saveForUser({ theme: item })
-                  }}
-                />
-                {t.settings.themes[item]}
-              </span>
-            </label>
+            </OptionCard>
           ))}
         </div>
       </fieldset>
 
-      <fieldset className={`card ${styles.block}`}>
+      <fieldset className="panel">
         <h3 id="language-title">{t.settings.language}</h3>
-        <div className={styles.options} role="radiogroup" aria-labelledby="language-title">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3" role="radiogroup" aria-labelledby="language-title">
           {LANGUAGE_CODES.map((item) => (
-            <label key={item} className={styles.option}>
-              <span className={styles.label} lang={item}>
-                <input
-                  type="radio"
-                  name="language"
-                  checked={language === item}
-                  onChange={() => {
-                    setLanguage(item)
-                    saveForUser({ language: item })
-                  }}
-                />
-                {LANGUAGES[item].name}
-              </span>
-            </label>
+            <OptionCard
+              key={item}
+              name="language"
+              checked={language === item}
+              onChange={() => {
+                setLanguage(item)
+                saveForUser({ language: item })
+              }}
+              text={LANGUAGES[item].name}
+              lang={item}
+            />
           ))}
         </div>
       </fieldset>
 
       {user && (
-        <div className={`card ${styles.block}`}>
+        <div className="panel">
           <label className="field">
             {t.settings.routeApp}
             <select

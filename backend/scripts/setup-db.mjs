@@ -32,22 +32,20 @@ function run(file, database = 'evshare_db') {
   const copy = path.join(temp, file)
   const text = readFileSync(path.join(ROOT, 'database', file), 'utf8')
   writeFileSync(copy, text.replaceAll('evshare_db', database))
-  sqlcmd('-i', copy)
-  console.log(`${database}: ${file}`)
+  const output = sqlcmd('-i', copy).split('\n').at(-1)
+  console.log(`${database}: ${file}. ${output}`)
 }
 
 try {
+  // upgrade_stage6.sql оновлює базу з попереднього етапу, а в новій нічого не змінює.
+  // seed.sql сам перевіряє, чи тестові дані вже є
   run('schema.sql')
-  const users = sqlcmd('-d', 'evshare_db', '-h', '-1', '-W', '-Q', 'SET NOCOUNT ON; SELECT COUNT(*) FROM users')
-  if (users === '0') {
-    run('seed.sql')
-    run('seed_cities.sql')
-  } else {
-    console.log('evshare_db: дані вже є, тестових не додаємо')
-  }
+  run('upgrade_stage6.sql')
+  run('seed.sql')
   run('create_login.sql')
 
   run('schema.sql', 'evshare_test')
+  run('upgrade_stage6.sql', 'evshare_test')
   run('create_login.sql', 'evshare_test')
   console.log('Готово.')
 } catch (error) {

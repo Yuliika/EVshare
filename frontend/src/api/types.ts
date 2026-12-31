@@ -9,12 +9,18 @@ export const ROLES: Role[] = ['driver', 'owner', 'admin']
 
 // Про що повідомляємо. Тексти до кодів лежать у словниках, розділ notifications.codes
 export const DRIVER_EVENTS = [
-  'charge80',
-  'charge100',
-  'interrupted',
-  'tenMinutes',
+  'bookingConfirmed',
   'requestApproved',
   'requestRejected',
+  'chargingStarted',
+  'tenMinutes',
+  'charge80',
+  'charge100',
+  'freeSpot',
+  'idleStarted',
+  'spotReleased',
+  'interrupted',
+  'queueTurn',
 ] as const
 export const OWNER_EVENTS = [
   'newRequest',
@@ -33,6 +39,8 @@ export interface NotificationSettings {
 export interface Notification {
   id: number
   code: NotificationCode
+  text: string // готовий текст українською
+  read: boolean
   channels: ('push' | 'sms')[]
   station: LocalText | null
   bookingId: number | null
@@ -121,7 +129,8 @@ export interface LocalText {
 export const CONNECTOR_TYPES = ['Type 1', 'Type 2', 'CCS2', 'CHAdeMO', 'GB/T'] as const
 export type ConnectorType = (typeof CONNECTOR_TYPES)[number]
 
-export type ConnectorStatus = 'free' | 'charging' | 'reserved' | 'fault' | 'closed'
+// occupied — батарея повна, а авто ще стоїть
+export type ConnectorStatus = 'free' | 'charging' | 'occupied' | 'reserved' | 'fault' | 'closed'
 
 export interface Connector {
   id: number // номер конектора на своїй станції
@@ -145,9 +154,43 @@ export interface DayHours {
 
 export type BookingMode = 'instant' | 'manual'
 
+export type PropertyType = 'residential' | 'business'
+export type AccessMode = 'public' | 'members' // members — лише мешканці чи працівники
+
+// Коротко про об'єкт: житловий комплекс або бізнес-центр
+export interface PropertyBrief {
+  id: number
+  name: LocalText
+  type: PropertyType
+  accessMode: AccessMode
+}
+
+export interface Property extends PropertyBrief {
+  ownerId: number
+  address: LocalText
+  description: LocalText
+  city: City
+  lat: number
+  lng: number
+  hasGateCode: boolean
+  canBook: boolean | null // null — гість або не водій
+  stations: Station[]
+}
+
+// Скільки портів об'єкта вільно в певний проміжок
+export interface PropertySlot {
+  start: string
+  end: string
+  freePorts: number
+}
+
+// Станція — одне паркомісце об'єкта з портом (інколи з кількома)
 export interface Station {
   id: number
   ownerId: number
+  property: PropertyBrief
+  spotNumber: string
+  chargingOnly: boolean // місце лише для зарядки
   name: LocalText
   address: LocalText
   city: City
@@ -156,6 +199,7 @@ export interface Station {
   pricePerKwh: number
   sessionFee: number // фіксована плата за зарядку
   idleFee: number // плата за хвилину простою
+  graceMinutes: number // перші хвилини простою безкоштовні
   hours: DayHours[] // лише робочі дні
   amenities: StationFilters
   bookingMode: BookingMode // manual — бронювання підтверджує власник
@@ -169,13 +213,15 @@ export interface PublicStats {
   sessions: number
 }
 
-export interface StationInput {
-  name: string
-  address: string
-  city: City
-  lat: number
-  lng: number
+// Нове паркомісце
+export interface SpotInput {
+  propertyId: number
+  spotNumber?: string // без номера сервер візьме наступний
+  chargingOnly: boolean
   pricePerKwh: number
+  sessionFee: number
+  idleFee: number
+  graceMinutes: number
   schedule: Schedule
   connectors: { type: ConnectorType; powerKw: number }[]
 }
@@ -193,7 +239,15 @@ export type BookingStatus = 'pending' | 'requested' | 'confirmed' | 'completed' 
 
 // Коротко про станцію й конектор — щоб показати бронювання без додаткових запитів
 export interface Place {
-  station: { id: number; name: LocalText; address: LocalText; lat: number; lng: number }
+  station: {
+    id: number
+    property: PropertyBrief
+    spotNumber: string
+    name: LocalText // «ЖК «Левова брама», місце 3»
+    address: LocalText
+    lat: number
+    lng: number
+  }
   connector: { id: number; type: ConnectorType; powerKw: number }
 }
 
@@ -207,9 +261,12 @@ export interface Booking extends Place {
   pricePerKwh: number // ціни, зафіксовані під час бронювання
   sessionFee: number
   idleFee: number
+  graceMinutes: number
   sessionId: number | null
   access: { instructions: string; gateCode: string } | null // лише для підтвердженого
 }
+
+export type SessionStage = 'charging' | 'grace' | 'idle' | 'done'
 
 // Одна зарядка
 export interface Session extends Place {
@@ -217,6 +274,8 @@ export interface Session extends Place {
   bookingId: number | null
   startedAt: string
   active: boolean
+  // заряджається → стоїть безкоштовно → іде плата за простій → авто забрали
+  stage: SessionStage
   percent: number // заряд батареї зараз
   powerKw: number // поточна потужність
   energyKwh: number
@@ -224,6 +283,7 @@ export interface Session extends Place {
   pricePerKwh: number
   sessionFee: number
   idleFee: number
+  graceMinutes: number
   idleMinutes: number // скільки авто стоїть із повною батареєю
   idleCost: number
   cost: number
@@ -245,6 +305,9 @@ export interface StationSettings {
   pricePerKwh: number
   sessionFee: number
   idleFee: number
+  graceMinutes: number
+  spotNumber: string
+  chargingOnly: boolean
   hours: DayHours[]
   accessInstructions: string
   gateCode: string
@@ -262,6 +325,75 @@ interface StationTotals extends Station {
 
 export interface OwnerStation extends StationTotals {
   settings: StationSettings
+}
+
+// ---------- Кабінет власника: об'єкти ----------
+
+export interface PropertyRules {
+  name: string
+  type: PropertyType
+  address: string
+  description: string
+  accessMode: AccessMode
+  accessInstructions: string
+  gateCode: string
+}
+export interface PropertyInput extends PropertyRules {
+  city: City
+  lat: number
+  lng: number
+}
+
+export type PropertyTariff = Pick<Station, 'pricePerKwh' | 'sessionFee' | 'idleFee' | 'graceMinutes'>
+
+// Авто, яке стоїть на місці просто зараз
+export interface Visit {
+  sessionId: number
+  stationId: number
+  connectorId: number
+  station: LocalText
+  driverName: string
+  car: string
+  startedAt: string
+  stage: SessionStage
+  idleMinutes: number
+  idleCost: number
+}
+
+export interface OwnerProperty extends Property {
+  accessInstructions: string
+  gateCode: string
+  members: { id: number; name: string; email: string }[]
+  visits: Visit[]
+  report: {
+    sessions: number
+    energyKwh: number
+    revenue: number
+    idleSessions: number
+    idleMinutes: number
+    idleRevenue: number
+    recent: {
+      sessionId: number
+      station: LocalText
+      driverName: string
+      startedAt: string
+      idleMinutes: number
+      idleCost: number
+    }[]
+  }
+}
+
+// ---------- Черга ----------
+
+export interface QueueEntry {
+  id: number
+  property: PropertyBrief
+  start: string
+  end: string
+  connectorType: ConnectorType | null
+  status: 'waiting' | 'offered'
+  position: number
+  offer: (Place & { expiresAt: string }) | null // порт, який тримаємо для водія
 }
 
 // Запит водія, на який має відповісти власник
@@ -331,6 +463,13 @@ export type ErrorCode =
   | 'fileTooBig'
   | 'tooManyCards'
   | 'notEnoughMoney'
+  | 'membersOnly'
+  | 'portsFree'
+  | 'alreadyQueued'
+  | 'stillCharging'
+  | 'spotEmpty'
+  | 'spotTaken'
+  | 'driverNotFound'
   | 'serverDown'
   | 'unknown'
 

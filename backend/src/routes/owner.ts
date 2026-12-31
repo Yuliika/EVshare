@@ -1,9 +1,11 @@
 // Кабінет власника: станції, тариф, запити водіїв, виплати
 import { Router } from 'express'
 import type sql from 'mssql'
+import { z } from 'zod'
 import { round1, round2 } from '../charging.js'
 import { nearestCity } from '../cities.js'
 import { clock } from '../clock.js'
+import { GRACE_MINUTES } from '../config.js'
 import { insert, lock, query, transaction, update, type Tx } from '../db.js'
 import { AppError, bookingInactive, notFound } from '../errors.js'
 import {
@@ -20,6 +22,7 @@ import { log } from '../rules.js'
 import {
   idParam,
   parse,
+  spotBody,
   stationBody,
   stationSettingsBody,
   tariffBody,
@@ -27,6 +30,7 @@ import {
   type Tariff,
 } from '../schemas.js'
 import { auth, currentUser } from '../security.js'
+import { lockOwnProperty } from './ownerProperties.js'
 import { placeView, stationSettings, stationTotals, stationViews } from '../views.js'
 
 export const ownerRoutes = Router()
@@ -38,6 +42,7 @@ interface Prices {
   pricePerKwh: number
   sessionFee: number
   idleFee: number
+  graceMinutes: number
 }
 
 function checkHours(hours: DayHours[]) {
@@ -67,6 +72,7 @@ async function replaceSchedule(tx: sql.Transaction, stationId: number, hours: Da
       price_per_kwh: round2(prices.pricePerKwh),
       session_fee: round2(prices.sessionFee),
       idle_fee: round2(prices.idleFee),
+      grace_minutes: prices.graceMinutes,
     })
   }
 }
@@ -91,24 +97,68 @@ ownerRoutes.get('/stations', async (_req, res) => {
   )
 })
 
+// Станцію додають без об'єкта — створюємо для неї об'єкт із тією самою назвою й адресою
+const ownProperty = (tx: Tx, owner: number, data: z.output<typeof stationBody>) =>
+  insert(tx, 'properties', {
+    owner_id: owner,
+    // Власник вводить назву один раз, тож обома мовами вона однакова
+    name_uk: data.name,
+    name_en: data.name,
+    type: 'business',
+    address_uk: data.address,
+    address_en: data.address,
+    latitude: Number(data.lat.toFixed(5)),
+    longitude: Number(data.lng.toFixed(5)),
+    city: data.city ?? nearestCity(data.lat, data.lng),
+    created_at: clock.now(),
+  })
+
+// Номер паркомісця не може повторюватися в межах об'єкта. Не вказали — беремо наступний
+async function freeSpotNumber(tx: Tx, propertyId: number, wanted?: string, stationId = 0): Promise<string> {
+  const rows = await query<{ spot_number: string }>(
+    tx,
+    'SELECT spot_number FROM charging_stations WHERE property_id = @propertyId AND id <> @stationId',
+    { propertyId, stationId },
+  )
+  const taken = new Set(rows.map((row) => row.spot_number.toLowerCase()))
+  if (wanted) {
+    if (taken.has(wanted.toLowerCase())) throw new AppError(409, 'spotTaken', 'Таке місце в об’єкті вже є')
+    return wanted
+  }
+  let number = 1
+  while (taken.has(String(number))) number++
+  return String(number)
+}
+
 ownerRoutes.post('/stations', async (req, res) => {
-  const data = parse(stationBody, req.body)
+  const data = parse(z.union([spotBody, stationBody]), req.body)
   const owner = currentUser(res).id
   const view = await transaction(async (tx) => {
+    const isSpot = 'propertyId' in data
+    const property = await lockOwnProperty(tx, isSpot ? data.propertyId : await ownProperty(tx, owner, data), owner)
     const id = await insert(tx, 'charging_stations', {
       owner_id: owner,
-      // Власник вводить назву один раз, тож обома мовами вона однакова
-      name_uk: data.name,
-      name_en: data.name,
-      address_uk: data.address,
-      address_en: data.address,
-      latitude: Number(data.lat.toFixed(5)),
-      longitude: Number(data.lng.toFixed(5)),
-      city: data.city ?? nearestCity(data.lat, data.lng),
+      property_id: property.id,
+      spot_number: await freeSpotNumber(tx, property.id, isSpot ? data.spotNumber : undefined),
+      charging_only: isSpot ? data.chargingOnly : true,
+      name_uk: property.name_uk,
+      name_en: property.name_en,
+      address_uk: property.address_uk,
+      address_en: property.address_en,
+      latitude: property.latitude,
+      longitude: property.longitude,
+      city: property.city,
+      has_parking: true,
+      is_gated: property.gate_code !== '',
       connectors: JSON.stringify(data.connectors.map((item, index) => ({ number: index + 1, ...item }))),
       created_at: clock.now(),
     })
-    await replaceSchedule(tx, id, sameHours(data), { pricePerKwh: data.pricePerKwh, sessionFee: 0, idleFee: 0 })
+    await replaceSchedule(tx, id, sameHours(data), {
+      pricePerKwh: data.pricePerKwh,
+      sessionFee: isSpot ? data.sessionFee : 0,
+      idleFee: isSpot ? data.idleFee : 0,
+      graceMinutes: isSpot ? data.graceMinutes : GRACE_MINUTES,
+    })
     await log(tx, 'station_created', { user_id: owner, station_id: id })
     return viewById(tx, id)
   })
@@ -126,6 +176,7 @@ ownerRoutes.put('/stations/:id/tariff', async (req, res) => {
       pricePerKwh: data.pricePerKwh,
       sessionFee: old.session_fee,
       idleFee: old.idle_fee,
+      graceMinutes: old.grace_minutes,
     })
     await log(tx, 'tariff_changed', { user_id: owner, station_id: id })
     return viewById(tx, id)
@@ -139,9 +190,11 @@ ownerRoutes.put('/stations/:id/settings', async (req, res) => {
   const data = parse(stationSettingsBody, req.body)
   const owner = currentUser(res).id
   const view = await transaction(async (tx) => {
-    await lockOwnStation(tx, id, owner)
+    const old = await lockOwnStation(tx, id, owner)
     await replaceSchedule(tx, id, data.hours, data)
     await update(tx, 'charging_stations', id, {
+      spot_number: await freeSpotNumber(tx, old.property_id, data.spotNumber ?? old.spot_number, id),
+      charging_only: data.chargingOnly ?? old.charging_only,
       access_instructions: data.accessInstructions,
       gate_code: data.gateCode,
       booking_mode: data.bookingMode,

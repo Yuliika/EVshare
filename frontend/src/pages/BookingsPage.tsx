@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, type Booking, type BookingStatus, type Session } from '../api'
 import { DataState, ErrorText } from '../components/DataState'
 import { PayButton } from '../components/PayButton'
+import { QueueList } from '../components/QueueList'
 import { ReceiptDialog } from '../components/Receipt'
 import { StatusBadge, type Tone } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
@@ -17,14 +18,18 @@ export const BOOKING_TONE: Record<BookingStatus, Tone> = {
   noShow: 'danger',
 }
 
-// Мої бронювання й історія зарядок
+// Мої бронювання, черги й історія зарядок
 export function BookingsPage() {
   const { t, local } = useSettings()
   const format = useFormat()
   const { busy, error: actionError, run } = useAction()
   const [receipt, setReceipt] = useState<Session | null>(null)
   const { data, error, reload } = useApi(
-    async () => ({ bookings: await api.getMyBookings(), sessions: await api.getMySessions() }),
+    async () => ({
+      bookings: await api.getMyBookings(),
+      queue: await api.getMyQueue(),
+      sessions: await api.getMySessions(),
+    }),
     [],
     10_000,
   )
@@ -48,7 +53,7 @@ export function BookingsPage() {
     }
     if (booking.status !== 'confirmed' && booking.status !== 'requested') return null
     return (
-      <div className="row">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         {booking.status === 'confirmed' && (
           <Link to={`/charging/${booking.id}`} className="button">
             {t.bookings.charge}
@@ -69,25 +74,31 @@ export function BookingsPage() {
   }
 
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.bookings}`}</title>
       <h1>{t.bookings.title}</h1>
       <DataState loading={!data} error={data ? null : error} onRetry={reload} />
 
       {data && (
         <>
-          <section className="section">
-            <h2>{t.bookings.upcoming}</h2>
+          {data.queue.length > 0 && (
+            <section className="mt-section">
+              <h2 className="mb-5">{t.queue.title}</h2>
+              <QueueList entries={data.queue} onChange={reload} />
+            </section>
+          )}
+          <section className="mt-section">
+            <h2 className="mb-5">{t.bookings.upcoming}</h2>
             <ErrorText code={actionError} />
             {data.bookings.length === 0 ? (
-              <div className="stack">
+              <div className="grid justify-items-start gap-4">
                 <p>{t.bookings.noBookings}</p>
                 <Link to="/map" className="button">
                   {t.home.findStation}
                 </Link>
               </div>
             ) : (
-              <table className="table">
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th scope="col">{t.common.time}</th>
@@ -124,18 +135,19 @@ export function BookingsPage() {
             )}
           </section>
 
-          <section className="section">
-            <h2>{t.bookings.sessions}</h2>
+          <section className="mt-section">
+            <h2 className="mb-5">{t.bookings.sessions}</h2>
             {data.sessions.length === 0 ? (
               <p>{t.bookings.noSessions}</p>
             ) : (
-              <table className="table">
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th scope="col">{t.common.date}</th>
                     <th scope="col">{t.common.station}</th>
                     <th scope="col">{t.common.duration}</th>
                     <th scope="col">{t.common.energy}</th>
+                    <th scope="col">{t.receipt.idle}</th>
                     <th scope="col">{t.common.cost}</th>
                     <th scope="col">{t.bookings.receipt}</th>
                   </tr>
@@ -149,12 +161,21 @@ export function BookingsPage() {
                         {session.minutes} {t.common.min}
                       </td>
                       <td data-label={t.common.energy}>{format.energy(session.energyKwh)}</td>
+                      <td data-label={t.receipt.idle}>
+                        {session.idleMinutes > 0 && (
+                          <span>
+                            {session.idleMinutes} {t.common.min}, {format.money(session.idleCost)}
+                          </span>
+                        )}
+                      </td>
                       <td data-label={t.common.cost}>{format.money(session.cost)}</td>
                       <td>
                         {session.active ? (
-                          <StatusBadge tone="ok">{t.bookings.active}</StatusBadge>
+                          <Link to={`/charging/${session.bookingId}`} className="button">
+                            {t.bookings.active}
+                          </Link>
                         ) : (
-                          <div className="row">
+                          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                             <button
                               type="button"
                               className="button button--outline"

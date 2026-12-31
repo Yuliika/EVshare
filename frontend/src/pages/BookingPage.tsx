@@ -10,7 +10,6 @@ import { useFormat } from '../utils/useFormat'
 import { useNow } from '../utils/useNow'
 import { NotFoundPage } from './NotFoundPage'
 import { firstConnector } from './StationPage'
-import styles from './StationPage.module.css'
 
 // Бронювання у два кроки:
 //   1. вибрати час → слот тримається 5 хвилин;
@@ -25,12 +24,12 @@ export function BookingPage() {
 
   if (error === 'notFound') return <NotFoundPage />
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.booking}`}</title>
       <h1>{t.pages.booking}</h1>
       {station ? (
         <>
-          <p className="lead">
+          <p className="mt-3 max-w-2xl text-lg text-muted">
             <Link to={`/stations/${id}`}>{local(station.name)}</Link>,{' '}
             {local(station.address)}
           </p>
@@ -75,10 +74,10 @@ function ChooseStep({ station }: { station: Station }) {
   }
 
   return (
-    <section className={`card section ${styles.panel}`}>
-      <h2>{t.booking.chooseTime}</h2>
+    <section className="card mt-section p-panel-sm">
+      <h2 className="mb-5 text-2xl">{t.booking.chooseTime}</h2>
       <SlotPicker station={station} value={choice} onChange={setChoice} />
-      <div className={styles.action}>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-5">
         <button type="button" className="button" disabled={!choice.start || busy} onClick={hold}>
           {t.booking.hold}
         </button>
@@ -89,7 +88,7 @@ function ChooseStep({ station }: { station: Station }) {
               {connector.powerKw} {t.station.kw}
             </>
           ) : (
-            <span className="muted">{t.booking.nothingSelected}</span>
+            <span className="text-muted">{t.booking.nothingSelected}</span>
           )}
         </p>
       </div>
@@ -121,8 +120,8 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
   // Запит відхилено: сервер скасував бронювання, яке щойно чекало на власника
   if (loadError === 'notFound' && booking?.status === 'requested') {
     return (
-      <section className={`card section stack ${styles.panel}`} role="alert">
-        <h2>{t.notifications.codes.requestRejected}</h2>
+      <section className="card mt-section grid justify-items-start gap-4 p-panel-sm" role="alert">
+        <h2 className="mb-5 text-2xl">{t.notifications.codes.requestRejected}</h2>
         <Link to="/map" className="button">
           {t.charging.findStation}
         </Link>
@@ -131,8 +130,8 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
   }
   if (expired) {
     return (
-      <section className={`card section stack ${styles.panel}`} role="alert">
-        <h2>{t.booking.expiredTitle}</h2>
+      <section className="card mt-section grid justify-items-start gap-4 p-panel-sm" role="alert">
+        <h2 className="mb-5 text-2xl">{t.booking.expiredTitle}</h2>
         <p>{t.booking.expiredText}</p>
         <Link to={`/stations/${stationId}/booking`} className="button">
           {t.booking.chooseAgain}
@@ -144,8 +143,8 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
 
   if (booking.status !== 'pending') {
     return (
-      <section className={`card section stack ${styles.panel}`} role="status">
-        <h2>
+      <section className="card mt-section grid justify-items-start gap-4 p-panel-sm" role="status">
+        <h2 className="mb-5 text-2xl">
           {booking.status === 'confirmed'
             ? t.booking.doneTitle
             : booking.status === 'requested'
@@ -157,10 +156,10 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
         {booking.status === 'confirmed' && (
           <>
             <AccessInfo booking={booking} />
-            <p className="muted">{t.booking.doneText}</p>
+            <p className="text-muted">{t.booking.doneText}</p>
           </>
         )}
-        <div className="row">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           {booking.status === 'confirmed' && (
             <Link to={`/charging/${booking.id}`} className="button">
               {t.booking.toCharging}
@@ -178,17 +177,17 @@ function ConfirmStep({ bookingId, stationId }: { bookingId: number; stationId: n
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
   return (
-    <section className={`card section stack ${styles.panel}`}>
-      <h2>{t.booking.confirmTitle}</h2>
+    <section className="card mt-section grid justify-items-start gap-4 p-panel-sm">
+      <h2 className="mb-5 text-2xl">{t.booking.confirmTitle}</h2>
       <BookingSummary booking={booking} />
       <div>
         <p>{t.booking.timeLeft}</p>
-        <p className={styles.timer} role="timer">
+        <p className="text-[clamp(3rem,12vw,4.5rem)] leading-[1.1] font-bold text-warn-text tabular-nums" role="timer">
           {clock}
         </p>
       </div>
       <ErrorText code={error} />
-      <div className="row">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <button
           type="button"
           className="button"

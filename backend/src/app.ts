@@ -10,10 +10,14 @@ import { accountRoutes } from './routes/account.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
 import { bookingRoutes } from './routes/bookings.js'
+import { notificationRoutes } from './routes/notifications.js'
+import { ownerPropertyRoutes } from './routes/ownerProperties.js'
 import { ownerRoutes } from './routes/owner.js'
 import { paymentRoutes } from './routes/payments.js'
+import { propertyRoutes } from './routes/properties.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { stationRoutes } from './routes/stations.js'
+import { waitlistRoutes } from './routes/waitlist.js'
 
 export const app = express()
 app.disable('x-powered-by')
@@ -22,7 +26,7 @@ app.disable('x-powered-by')
 app.use(
   cors({
     origin: config.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean),
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type'],
   }),
 )
@@ -30,10 +34,14 @@ app.use(express.json())
 
 app.use('/api/auth', authRoutes)
 app.use('/api/account', accountRoutes)
+app.use('/api/notifications', notificationRoutes)
+app.use('/api/properties', propertyRoutes)
+app.use('/api/waitlist', waitlistRoutes)
 app.use('/api/stations', stationRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/sessions', sessionRoutes)
 app.use('/api/payments', paymentRoutes)
+app.use('/api/owner/properties', ownerPropertyRoutes)
 app.use('/api/owner', ownerRoutes)
 app.use('/api/admin', adminRoutes)
 

@@ -5,7 +5,6 @@ import { CarFields, chargingInput, chargingOf } from '../../components/CarFields
 import { SaveStatus } from '../../components/SaveStatus'
 import { useSettings } from '../../settings/SettingsContext'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 // Водій: конектор авто й найбільша потужність
 export function CarSection() {
@@ -16,7 +15,7 @@ export function CarSection() {
 
   return (
     <form
-      className={`card ${styles.block}`}
+      className="panel"
       onChange={clear}
       onSubmit={(event) => {
         event.preventDefault()
@@ -24,7 +23,7 @@ export function CarSection() {
       }}
     >
       <CarFields value={charging} onChange={setCharging} />
-      <div className="row">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <button className="button" disabled={busy}>
           {t.common.save}
         </button>

@@ -1,0 +1,424 @@
+/*
+  Головний файл стилів. Сторінки оформлено класами Tailwind просто в коді,
+  а тут лише те, що спільне для всього сайту:
+    1) тема: кольори, шрифт, розміри й межі екранів, з яких Tailwind робить класи;
+    2) вигляд звичайних тегів (заголовки, посилання);
+    3) кілька власних класів для того, що повторюється всюди (кнопка, картка, поле).
+*/
+@import 'tailwindcss';
+@import './themes.css';
+
+/* У словниках перекладів класів немає — не шукаємо їх там */
+@source not '../i18n/locales';
+
+/* Класи dark:... діють, коли на сторінці (або в її частині) увімкнено темну тему */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* hover працює і від дотику: на телефоні так відкривається підказка графіка */
+@custom-variant hover (&:hover);
+
+/* ---------- 1. Тема ---------- */
+
+/*
+  Кольори беремо зі змінних themes.css. Тому bg-card, text-muted чи border-line
+  самі змінюються разом із темою, і писати dark: для кожного кольору не потрібно.
+  Стандартні кольори Tailwind вимкнено, щоб користуватися лише нашою палітрою.
+*/
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--border);
+  --color-control: var(--control-border);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-accent-2: var(--accent-2);
+  --color-link: var(--link);
+  --color-ok: var(--ok);
+  --color-ok-text: var(--ok-text);
+  --color-warn: var(--warn);
+  --color-warn-text: var(--warn-text);
+  --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+  --color-art-green: var(--art-green);
+  --color-art-blue: var(--art-blue);
+  --color-art-post: var(--art-post);
+  --color-art-dark: var(--art-dark);
+  --color-shade: var(--shade);
+  --color-print: var(--print-text);
+  --color-print-muted: var(--print-muted);
+  --color-print-page: var(--print-bg);
+
+  --color-on-bright: var(--pin-text); /* напис на яскравому тлі */
+
+  --background-image-hero: var(--hero);
+  /* Смуга світла на батареї й пунктир схеми процесу: уздовж і вниз */
+  --background-image-shine: linear-gradient(100deg, transparent 20%, var(--shine) 50%, transparent 80%);
+  --background-image-dashes-x: repeating-linear-gradient(90deg, var(--accent-2) 0 10px, transparent 10px 20px);
+  --background-image-dashes-y: repeating-linear-gradient(180deg, var(--accent-2) 0 10px, transparent 10px 20px);
+  --shadow-pop: var(--shadow); /* меню, вікна */
+}
+
+@theme {
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+
+  /* Розміри тексту */
+  --text-*: initial;
+  --text-xs: 0.8rem;
+  --text-sm: 0.9rem;
+  --text-md: 0.95rem;
+  --text-base: 1rem;
+  --text-lg: 1.1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.4rem;
+  --text-3xl: 1.6rem;
+  --text-4xl: 2rem;
+  /* Заголовки плавно меншають разом з екраном */
+  --text-h1: clamp(2.1rem, 1.4rem + 2.9vw, 3.5rem);
+  --text-h2: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --text-h3: 1.15rem;
+  --text-lead: 1.15rem; /* вступ на головній */
+  --text-hero: clamp(2.3rem, 1.3rem + 3.6vw, 4.1rem); /* заголовок першого екрана */
+  --text-stat: clamp(2rem, 1.2rem + 3vw, 3.25rem); /* лічильники */
+
+  --font-weight-label: 550; /* підписи полів і станів */
+  --font-weight-title: 650;
+  --tracking-title: -0.02em;
+
+  --radius-control: 10px; /* кнопки й поля */
+  --radius-card: 14px;
+
+  /* Великі відступи, що теж меншають разом з екраном */
+  --spacing-section: clamp(2rem, 5vw, 3.25rem);
+  --spacing-block: clamp(3rem, 7vw, 5.5rem);
+  --spacing-page: clamp(2.5rem, 6vw, 4.5rem);
+  --spacing-panel: clamp(1.25rem, 4vw, 2rem);
+  --spacing-panel-sm: clamp(1.1rem, 3vw, 1.7rem);
+
+  /* Сітки: стільки стовпців, скільки вміщається; на телефоні один */
+  --grid-template-columns-cards: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  --grid-template-columns-wide: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  --grid-template-columns-main: minmax(0, 1.7fr) minmax(0, 1fr); /* вміст і бічна картка */
+
+  /* Межі екранів. Без префікса — вигляд для телефона, далі sm: md: lg: — для ширших */
+  --breakpoint-*: initial;
+  --breakpoint-xs: 30rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 56rem;
+
+  /* Анімації */
+  --animate-shine: shine 1.8s linear infinite;
+  --animate-cable: cable 1.1s linear infinite;
+  --animate-level: level 5s ease-in-out infinite;
+  --animate-blades: blades 14s linear infinite;
+  --animate-sparks: sparks 2.4s ease-in-out infinite;
+  --animate-run: run 1.2s linear infinite;
+  --animate-run-down: run-down 1.2s linear infinite;
+  --animate-locating: locating 0.8s ease-in-out infinite alternate;
+
+  @keyframes shine {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes cable {
+    to {
+      stroke-dashoffset: -26;
+    }
+  }
+  @keyframes level {
+    from {
+      transform: scaleX(0.1);
+    }
+    80%,
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes blades {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes sparks {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @keyframes run {
+    to {
+      background-position-x: 20px;
+    }
+  }
+  @keyframes run-down {
+    to {
+      background-position-y: 20px;
+    }
+  }
+  @keyframes locating {
+    to {
+      opacity: 0.25;
+    }
+  }
+}
+
+/* ---------- 2. Звичайні теги ---------- */
+@layer base {
+  body {
+    @apply bg-page text-base leading-[1.55] text-ink;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply leading-[1.15] font-title tracking-title text-balance;
+  }
+
+  h1 {
+    @apply text-h1 font-bold;
+  }
+
+  h2 {
+    @apply text-h2;
+  }
+
+  h3 {
+    @apply text-h3;
+  }
+
+  a {
+    @apply text-link underline underline-offset-[0.2em];
+  }
+
+  /* Назва-посилання на телефоні: висота 44 px, щоб легко влучити пальцем */
+  h3 > a {
+    @apply max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center;
+  }
+
+  /* Помітна рамка для тих, хто користується клавіатурою */
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-link;
+  }
+
+  /* Друк чека: решту сторінки ховаємо (див. Receipt.tsx) */
+  @media print {
+    body:has(.receipt[open]) {
+      visibility: hidden;
+    }
+  }
+
+  /* Хто вимкнув анімації в системі, той їх не бачить */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+/* Обмежує ширину вмісту й тримає його по центру */
+@utility content-width {
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+/* ---------- 3. Власні класи ---------- */
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-card;
+  }
+
+  /* Картка розділу в налаштуваннях */
+  .panel {
+    @apply grid min-w-0 rounded-card border border-line bg-card gap-4.5 p-panel-sm;
+  }
+
+  .panel + .panel {
+    @apply mt-5;
+  }
+
+  /* Кнопки. Клас працює і для <button>, і для посилань */
+  .button {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-transparent bg-accent px-5 py-2 font-semibold text-on-accent no-underline transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .button--outline {
+    @apply border-control bg-transparent text-ink hover:bg-line;
+  }
+
+  .button--danger {
+    @apply border-danger bg-transparent text-danger-text hover:bg-line;
+  }
+
+  /* Окреме посилання (не всередині речення): висота 44 px, щоб легко влучити пальцем */
+  .link {
+    @apply inline-flex min-h-11 min-w-11 items-center;
+  }
+
+  /* Вибір дня, часу чи конектора: вибраний пункт зелений */
+  .choice {
+    @apply min-h-11 cursor-pointer rounded-control border border-control px-3 py-1.5 leading-[1.3] enabled:hover:bg-line disabled:cursor-not-allowed disabled:border-line disabled:text-muted aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-on-accent;
+  }
+
+  /* Підпис разом із полем вводу */
+  .field {
+    @apply grid min-w-0 flex-[1_1_9rem] gap-1.5 font-label;
+
+    input,
+    select,
+    textarea {
+      @apply min-h-11 w-full rounded-control border border-control bg-page px-3 py-2 font-normal;
+    }
+
+    small {
+      @apply text-sm font-normal text-muted;
+    }
+  }
+
+  .check {
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-2;
+
+    input {
+      @apply size-4.5 accent-accent;
+    }
+  }
+
+  /* Перемикач: звичайний прапорець, намальований як вимикач */
+  .switch {
+    @apply flex cursor-pointer items-center justify-between gap-4 py-3 has-disabled:cursor-not-allowed has-disabled:text-muted;
+
+    & + & {
+      @apply border-t border-line;
+    }
+
+    small {
+      @apply block text-sm text-muted;
+    }
+
+    input {
+      @apply relative h-6.5 w-11.5 flex-none cursor-pointer appearance-none rounded-full border border-control bg-page transition-colors checked:border-accent checked:bg-accent;
+    }
+
+    input::before {
+      @apply absolute start-[0.2rem] top-[0.2rem] size-4.5 rounded-full bg-control transition-[inset-inline-start] content-[''];
+    }
+
+    input:checked::before {
+      @apply start-[1.45rem] bg-on-accent;
+    }
+  }
+
+  /* Стан: кружечок і слово */
+  .badge {
+    @apply inline-flex items-center gap-2 font-label whitespace-nowrap before:size-2.5 before:rounded-full before:bg-control;
+  }
+
+  .badge--ok {
+    @apply text-ok-text before:bg-ok;
+  }
+
+  .badge--warn {
+    @apply text-warn-text before:bg-warn;
+  }
+
+  .badge--danger {
+    @apply text-danger-text before:bg-danger;
+  }
+
+  .badge--muted {
+    @apply text-muted;
+  }
+
+  /* Картка з числом: підпис і велике значення */
+  .tile {
+    @apply grid content-between gap-1 px-5 py-4;
+
+    dt {
+      @apply text-muted;
+    }
+
+    dd {
+      @apply text-3xl font-bold tabular-nums;
+    }
+  }
+
+  /* Іконка в кольоровому квадраті */
+  .icon-box {
+    @apply grid size-13 place-items-center rounded-card bg-accent-soft text-ok-text;
+  }
+
+  .data-table {
+    @apply w-full border-collapse;
+
+    th,
+    td {
+      @apply border-b border-line py-3 pe-4 text-start;
+    }
+
+    th {
+      @apply font-medium text-muted;
+    }
+
+    td {
+      @apply tabular-nums;
+    }
+
+    .button {
+      @apply px-3.5 py-1.5 md:min-h-10;
+    }
+
+    a:not(.button) {
+      @apply max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center;
+    }
+
+    td:has(> a:not(.button)) {
+      @apply max-md:py-0;
+    }
+  }
+
+  /* На телефоні кожен рядок таблиці стає окремою карткою,
+     а назву стовпця беремо з атрибута data-label */
+  @media (width < 48rem) {
+    .data-table:not(.data-table--plain) {
+      thead {
+        @apply sr-only;
+      }
+
+      tbody,
+      tr {
+        @apply block;
+      }
+
+      tr {
+        @apply mb-4 rounded-card border border-line bg-card px-4 py-2;
+      }
+
+      td {
+        @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-0 py-2;
+      }
+
+      td:last-child,
+      td:has(+ td:empty) {
+        @apply border-b-0;
+      }
+
+      td:empty {
+        @apply hidden;
+      }
+
+      td[data-label]::before {
+        @apply text-muted content-[attr(data-label)];
+      }
+    }
+  }
+}

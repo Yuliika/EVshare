@@ -3,7 +3,6 @@ import { api, type Notification } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
 import { useFormat } from '../utils/useFormat'
-import styles from './Notifications.module.css'
 
 const CHECK_MS = 5_000 // як часто питаємо сервер
 const SHOW_MS = 9_000 // скільки повідомлення лишається на екрані
@@ -62,12 +61,12 @@ export function Notifications() {
   }, [user?.id])
 
   return (
-    <div className={styles.list} role="status" aria-label={t.settings.sections.notifications}>
+    <div className="pointer-events-none fixed end-4 bottom-4 z-50 grid w-[min(24rem,100%-2rem)] gap-2.5" role="status" aria-label={t.settings.sections.notifications}>
       {items.flatMap((item) =>
         item.channels.map((channel) => (
-          <div key={`${item.id}-${channel}`} className={`card ${styles.item}`}>
+          <div key={`${item.id}-${channel}`} className="card pointer-events-auto flex justify-between gap-3 border-s-4 border-s-accent-2 px-4 py-3 shadow-pop">
             <div>
-              <p className={styles.channel}>
+              <p className="text-sm text-muted">
                 {channel === 'sms' ? (
                   <>
                     {t.notifications.smsTo} <bdi dir="ltr">{user?.phone}</bdi>
@@ -80,7 +79,7 @@ export function Notifications() {
             </div>
             <button
               type="button"
-              className={styles.close}
+              className="-m-2.5 size-11 cursor-pointer self-start rounded-lg text-2xl leading-none text-muted hover:bg-line"
               aria-label={t.common.close}
               onClick={() => setItems(items.filter((other) => other !== item))}
             >
@@ -101,7 +100,9 @@ export function useDescribe() {
     [
       t.notifications.codes[item.code],
       item.station && local(item.station),
-      item.amount !== null && format.money(item.amount),
+      // Простій: ставка за хвилину, решта — сума
+      item.amount !== null &&
+        format.money(item.amount) + (item.code === 'idleStarted' ? `/${t.common.min}` : ''),
     ]
       .filter(Boolean)
       .join('. ')

@@ -1,5 +1,4 @@
 import { fileUrl, type User } from '../api'
-import styles from './Avatar.module.css'
 
 // Перші літери імені: «Олена Водій» → «ОВ»
 function initials(name: string) {
@@ -15,8 +14,12 @@ function initials(name: string) {
 // Ім'я завжди написано поруч, тож для програм читання з екрана аватарка зайва
 export function Avatar({ user, large = false }: { user: User; large?: boolean }) {
   return (
-    <span className={`${styles.avatar} ${large ? styles.large : ''}`} aria-hidden="true">
-      {user.avatarUrl ? <img src={fileUrl(user.avatarUrl)} alt="" /> : initials(user.name)}
+    <span className={`grid flex-none place-items-center overflow-hidden rounded-full bg-accent leading-none font-bold text-on-accent ${large ? 'size-26 text-[2.2rem]' : 'size-11'}`} aria-hidden="true">
+      {user.avatarUrl ? (
+        <img src={fileUrl(user.avatarUrl)} alt="" className="size-full object-cover" />
+      ) : (
+        initials(user.name)
+      )}
     </span>
   )
 }

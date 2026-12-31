@@ -6,11 +6,11 @@ import { StationStateBadge } from '../components/StationStateBadge'
 import { StatTiles } from '../components/StatTiles'
 import { StatusBadge } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
+import { groupByProperty, propertyPorts } from '../utils/stations'
 import { useAction, useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
-import styles from './AdminPage.module.css'
 
-// Панель адміністратора: головні числа, аварії, графіки, усі станції
+// Панель адміністратора: головні числа, аварії, графіки, усі об'єкти
 export default function AdminPage() {
   const { t, local } = useSettings()
   const format = useFormat()
@@ -19,20 +19,21 @@ export default function AdminPage() {
 
   if (!data) {
     return (
-      <div className="container page">
+      <div className="content-width py-page">
         <DataState loading error={error} onRetry={reload} />
       </div>
     )
   }
 
   const { stations, incidents, days } = data
+  const properties = groupByProperty(stations)
   const connectors = stations.flatMap((station) => station.connectors)
   const working = connectors.filter((c) => c.status !== 'fault').length
   const dayLabel = (date: string) => format.day(`${date}T12:00:00`)
   const whole = (value: number) => format.number(value)
 
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.admin}`}</title>
       <h1>{t.pages.admin}</h1>
       <StatTiles
@@ -47,13 +48,13 @@ export default function AdminPage() {
         ]}
       />
 
-      <section className="section">
-        <h2>{t.admin.incidents}</h2>
+      <section className="mt-section">
+        <h2 className="mb-5">{t.admin.incidents}</h2>
         <ErrorText code={actionError} />
         {incidents.length === 0 ? (
           <p>{t.admin.noIncidents}</p>
         ) : (
-          <table className="table">
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">{t.common.station}</th>
@@ -106,9 +107,9 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="section">
-        <h2>{t.admin.charts}</h2>
-        <div className={styles.charts}>
+      <section className="mt-section">
+        <h2 className="mb-5">{t.admin.charts}</h2>
+        <div className="grid grid-cols-wide items-start gap-5">
           <ColumnChart
             title={t.admin.energyChart}
             labelTitle={t.common.date}
@@ -124,12 +125,12 @@ export default function AdminPage() {
         </div>
       </section>
 
-      <section className="section">
-        <h2>{t.admin.allStations}</h2>
-        <table className="table">
+      <section className="mt-section">
+        <h2 className="mb-5">{t.admin.allStations}</h2>
+        <table className="data-table">
           <thead>
             <tr>
-              <th scope="col">{t.common.station}</th>
+              <th scope="col">{t.admin.property}</th>
               <th scope="col">{t.admin.owner}</th>
               <th scope="col">{t.common.status}</th>
               <th scope="col">{t.common.price}</th>
@@ -138,30 +139,31 @@ export default function AdminPage() {
             </tr>
           </thead>
           <tbody>
-            {stations.map((station) => (
-              <tr key={station.id}>
-                <td data-label={t.common.station}>
-                  <Link to={`/stations/${station.id}`}>{local(station.name)}</Link>
+            {properties.map((property) => (
+              <tr key={property.id}>
+                <td data-label={t.admin.property}>
+                  <Link to={`/properties/${property.id}`}>{local(property.name)}</Link>
                 </td>
-                <td data-label={t.admin.owner}>{station.ownerName}</td>
+                <td data-label={t.admin.owner}>{property.stations[0].ownerName}</td>
                 <td data-label={t.common.status}>
-                  <StationStateBadge station={station} />
+                  <StationStateBadge station={propertyPorts(property)} />
                 </td>
                 <td data-label={t.common.price}>
-                  {format.price(station.pricePerKwh)} {t.station.perKwh}
+                  {t.map.powerFrom} {format.price(Math.min(...property.stations.map((s) => s.pricePerKwh)))}{' '}
+                  {t.station.perKwh}
                 </td>
-                <td data-label={t.owner.sessionCount}>{station.sessionCount}</td>
-                <td data-label={t.admin.revenue}>{format.money(station.revenue)}</td>
+                <td data-label={t.owner.sessionCount}>{property.sessionCount}</td>
+                <td data-label={t.admin.revenue}>{format.money(property.revenue)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className={styles.stationsChart}>
+        <div className="mt-8">
           <RowChart
             title={t.admin.stationsChart}
             note={t.admin.stationsChartNote}
-            labelTitle={t.common.station}
-            items={stations.map((s) => ({ id: s.id, label: local(s.name), value: s.revenue }))}
+            labelTitle={t.admin.property}
+            items={properties.map((s) => ({ id: s.id, label: local(s.name), value: s.revenue }))}
             format={whole}
           />
         </div>

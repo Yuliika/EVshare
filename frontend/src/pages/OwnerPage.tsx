@@ -1,27 +1,26 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { api, type BookingRequest, type OwnerStation } from '../api'
+import { Link, useNavigate } from 'react-router'
+import { api, type BookingRequest, type OwnerProperty } from '../api'
 import { DataState, ErrorText } from '../components/DataState'
-import { ScheduleText } from '../components/ScheduleText'
-import { StationForm } from '../components/StationForm'
+import { PropertyForm } from '../components/PropertyForm'
 import { StatTiles } from '../components/StatTiles'
 import { StationStateBadge } from '../components/StationStateBadge'
 import { StatusBadge } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
+import { propertyPorts } from '../utils/stations'
 import { useAction, useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
-import styles from './OwnerPage.module.css'
 
-// Кабінет власника: гроші, запити водіїв, станції, виплати
+// Кабінет власника: гроші, запити водіїв, об'єкти, виплати
 export default function OwnerPage() {
   const { t } = useSettings()
   const format = useFormat()
   const [adding, setAdding] = useState(false)
-  const [created, setCreated] = useState(false)
+  const navigate = useNavigate()
   const payout = useAction()
   const { data, error, reload } = useApi(
     async () => ({
-      stations: await api.getMyStations(),
+      properties: await api.getMyProperties(),
       earnings: await api.getEarnings(),
       requests: await api.getRequests(),
     }),
@@ -31,66 +30,59 @@ export default function OwnerPage() {
 
   if (!data) {
     return (
-      <div className="container page">
+      <div className="content-width py-page">
         <DataState loading error={error} onRetry={reload} />
       </div>
     )
   }
 
-  const { stations, earnings, requests } = data
-  const hasManual = stations.some((station) => station.bookingMode === 'manual')
+  const { properties, earnings, requests } = data
+  const hasManual = properties.some((property) =>
+    property.stations.some((station) => station.bookingMode === 'manual'),
+  )
+  const idleRevenue = properties.reduce((sum, property) => sum + property.report.idleRevenue, 0)
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.owner}`}</title>
       <h1>{t.pages.owner}</h1>
       <StatTiles
         items={[
           { label: t.owner.balance, value: format.money(earnings.balance) },
           { label: t.owner.revenue, value: format.money(earnings.revenue) },
+          { label: t.owner.idleRevenue, value: format.money(idleRevenue) },
           { label: t.owner.fee, value: format.money(earnings.fee) },
         ]}
       />
 
       {(hasManual || requests.length > 0) && <Requests items={requests} onAnswered={reload} />}
 
-      <section className="section">
-        <h2>{t.owner.myStations}</h2>
-        {created && (
-          <p role="status" style={{ marginBottom: '1rem' }}>
-            <StatusBadge tone="ok">{t.owner.created}</StatusBadge>
-          </p>
-        )}
-        <div className={styles.stations}>
-          {stations.length === 0 && <p>{t.owner.noStations}</p>}
-          {stations.map((station) => (
-            <StationRow key={station.id} station={station} />
+      <section className="mt-section">
+        <h2 className="mb-5">{t.owner.properties}</h2>
+        <div className="mb-5 grid gap-5">
+          {properties.length === 0 && <p>{t.owner.noProperties}</p>}
+          {properties.map((property) => (
+            <PropertyRow key={property.id} property={property} />
           ))}
         </div>
         {adding ? (
-          <StationForm
+          // Одразу відкриваємо новий об'єкт: далі туди додають місця
+          <PropertyForm
             onCancel={() => setAdding(false)}
-            onCreated={() => {
-              setAdding(false)
-              setCreated(true)
-              reload()
-            }}
+            onSaved={(property) => navigate(`/owner/properties/${property.id}`)}
           />
         ) : (
           <button
             type="button"
             className="button"
-            onClick={() => {
-              setAdding(true)
-              setCreated(false)
-            }}
+            onClick={() => setAdding(true)}
           >
-            {t.owner.addStation}
+            {t.owner.addProperty}
           </button>
         )}
       </section>
 
-      <section className="section">
-        <h2>{t.owner.payouts}</h2>
+      <section className="mt-section">
+        <h2 className="mb-5">{t.owner.payouts}</h2>
         <button
           type="button"
           className="button button--outline"
@@ -105,11 +97,11 @@ export default function OwnerPage() {
           {t.owner.withdraw} {format.money(earnings.balance)}
         </button>
         <ErrorText code={payout.error} />
-        <div className={styles.payouts}>
+        <div className="mt-6">
           {earnings.payouts.length === 0 ? (
-            <p className="muted">{t.owner.noPayouts}</p>
+            <p className="text-muted">{t.owner.noPayouts}</p>
           ) : (
-            <table className="table">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">{t.common.date}</th>
@@ -160,15 +152,15 @@ function Requests({
     })
 
   return (
-    <section className="section">
-      <h2>{t.requests.title}</h2>
+    <section className="mt-section">
+      <h2 className="mb-5">{t.requests.title}</h2>
       <ErrorText code={error} />
       {items.length === 0 ? (
-        <p className="muted">{t.requests.empty}</p>
+        <p className="text-muted">{t.requests.empty}</p>
       ) : (
-        <div className={styles.stations}>
+        <div className="mb-5 grid gap-5">
           {items.map((item) => (
-            <article key={item.id} className={`card ${styles.station} ${styles.top}`}>
+            <article key={item.id} className="card p-5 flex flex-wrap justify-between gap-x-8 gap-y-4">
               <div>
                 <h3>
                   {format.dateTime(item.start)}–{format.time(item.end)}
@@ -177,14 +169,14 @@ function Requests({
                   {local(item.station.name)}, {item.connector.type}, {item.connector.powerKw}{' '}
                   {t.station.kw}
                 </p>
-                <p className="muted">
+                <p className="text-muted">
                   {t.roles.driver}: {[item.driverName, item.car].filter(Boolean).join(', ')}
                 </p>
                 <StatusBadge tone="warn">
                   {t.requests.answerBefore} {format.time(item.expiresAt)}
                 </StatusBadge>
               </div>
-              <div className="row">
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                 <button className="button" disabled={busy} onClick={() => answer(item.id, true)}>
                   {t.requests.approve}
                 </button>
@@ -204,40 +196,47 @@ function Requests({
   )
 }
 
-// Одна станція. Тариф, графік і доступ змінюються в налаштуваннях
-function StationRow({ station }: { station: OwnerStation }) {
+// Один об'єкт коротко. Місця, тариф і правила — на його сторінці
+function PropertyRow({ property }: { property: OwnerProperty }) {
   const { t, local } = useSettings()
   const format = useFormat()
+  const { report } = property
+  const standing = property.visits.filter((visit) => visit.stage !== 'charging').length
 
   return (
-    <article className={`card ${styles.station}`}>
-      <div className={styles.top}>
-        <div>
-          <h3>
-            <Link to={`/stations/${station.id}`}>{local(station.name)}</Link>
-          </h3>
-          <p className="muted">{local(station.address)}</p>
+    <article className="card p-5 flex flex-wrap justify-between gap-x-8 gap-y-4">
+      <div>
+        <h3>
+          <Link to={`/owner/properties/${property.id}`}>{local(property.name)}</Link>
+        </h3>
+        <p className="text-muted">
+          {t.property[property.type]}, {local(property.address)}
+        </p>
+        <p>{t.property[property.accessMode]}</p>
+        {property.stations.length > 0 ? (
+          <StationStateBadge station={propertyPorts(property)} />
+        ) : (
+          <p className="text-muted">{t.property.noSpots}</p>
+        )}
+        {standing > 0 && (
           <p>
-            <ScheduleText hours={station.hours} />
+            <StatusBadge tone="warn">
+              {t.owner.standing}: {standing}
+            </StatusBadge>
           </p>
-          <StationStateBadge station={station} />
-        </div>
-        <div className={styles.numbers}>
-          <p>
-            <strong>{format.price(station.pricePerKwh)}</strong> {t.station.perKwh}
-          </p>
-          <p className="muted">
-            {t.owner.sessionCount}: {station.sessionCount}
-          </p>
-          <p className="muted">
-            {t.admin.revenue}: {format.money(station.revenue)}
-          </p>
-        </div>
+        )}
       </div>
-
-      <p className={styles.settings}>
-        <Link className="link" to={`/settings?section=stations&station=${station.id}`}>{t.stationSettings.open}</Link>
-      </p>
+      <div className="text-end">
+        <p>
+          {t.admin.revenue}: <strong>{format.money(report.revenue)}</strong>
+        </p>
+        <p className="text-muted">
+          {t.owner.sessionCount}: {report.sessions}
+        </p>
+        <p className="text-muted">
+          {t.owner.idleRevenue}: {format.money(report.idleRevenue)}
+        </p>
+      </div>
     </article>
   )
 }

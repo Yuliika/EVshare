@@ -25,7 +25,7 @@ export function forward({ minutes = 0, seconds = 0 }) {
 
 // ---------- Дані ----------
 
-export const data = { station: 0, station2: 0 }
+export const data = { property: 0, station: 0, station2: 0 }
 
 export const addUser = (name: string, role: string) =>
   insert(null, 'users', { name, email: `${name}@evshare.test`, password_hash: PASSWORD_HASH, role })
@@ -33,26 +33,31 @@ export const addUser = (name: string, role: string) =>
 // Перед кожним тестом: два водії, власник, адміністратор і дві цілодобові станції.
 // Усе одним запитом, щоб тести йшли швидше
 export async function resetData() {
-  const [first, second] = await query<{ id: number }>(
+  const [first, second] = await query<{ id: number; property_id: number }>(
     null,
-    `DELETE FROM event_logs; DELETE FROM financial_transactions; DELETE FROM meter_values;
+    `DELETE FROM waitlist; DELETE FROM notifications; DELETE FROM event_logs; DELETE FROM financial_transactions; DELETE FROM meter_values;
      DELETE FROM charging_sessions; DELETE FROM bookings; DELETE FROM station_schedules_tariffs;
-     DELETE FROM charging_stations; DELETE FROM users;
+     DELETE FROM charging_stations; DELETE FROM property_members; DELETE FROM properties; DELETE FROM users;
 
      INSERT INTO users (name, email, password_hash, role)
      SELECT name, name + '@evshare.test', @hash, role
      FROM (VALUES ('driver', 'driver'), ('driver2', 'driver'), ('owner', 'owner'), ('admin', 'admin')) AS u (name, role);
 
+     INSERT INTO properties (owner_id, name_uk, name_en, type, city, address_uk, address_en, latitude, longitude)
+     SELECT id, N'ЖК «Тестовий»', 'Test Residence', 'residential', 'lviv', N'вул. Тестова', 'Test St', 49.84, 24.03
+     FROM users WHERE role = 'owner';
+
      INSERT INTO charging_stations
-       (owner_id, name_uk, name_en, address_uk, address_en, latitude, longitude, connectors)
-     SELECT u.id, CONCAT(N'Станція ', n), CONCAT('Station ', n), N'вул. Тестова', 'Test St', 49.84, 24.03, @connectors
-     FROM users AS u CROSS JOIN (VALUES (1), (2)) AS numbers (n) WHERE u.role = 'owner' ORDER BY n;
+       (owner_id, property_id, spot_number, name_uk, name_en, address_uk, address_en, latitude, longitude, connectors)
+     SELECT u.id, p.id, n, CONCAT(N'Станція ', n), CONCAT('Station ', n), N'вул. Тестова', 'Test St', 49.84, 24.03, @connectors
+     FROM users AS u JOIN properties AS p ON p.owner_id = u.id
+     CROSS JOIN (VALUES (1), (2)) AS numbers (n) ORDER BY n;
 
      INSERT INTO station_schedules_tariffs (station_id, weekday, open_time, close_time, price_per_kwh)
      SELECT s.id, d, '00:00', '00:00', 15.5
      FROM charging_stations AS s CROSS JOIN (VALUES (0), (1), (2), (3), (4), (5), (6)) AS days (d);
 
-     SELECT id FROM charging_stations ORDER BY id;`,
+     SELECT id, property_id FROM charging_stations ORDER BY id;`,
     {
       hash: PASSWORD_HASH,
       connectors: JSON.stringify([
@@ -61,6 +66,7 @@ export async function resetData() {
       ]),
     },
   )
+  data.property = first.property_id
   data.station = first.id
   data.station2 = second.id
 }
@@ -87,7 +93,7 @@ export const breakConnector = () =>
 // Один сервер на файл із тестами, на будь-якому вільному порту
 export const server = app.listen(0)
 
-type Method = 'get' | 'post' | 'put' | 'delete'
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 // Запит від імені користувача: driver.post('/api/bookings', {...}). Без токена — гість
 export function client(token?: string) {
@@ -96,7 +102,7 @@ export function client(token?: string) {
     if (token) call.set('Authorization', `Bearer ${token}`)
     return body === undefined ? call : call.send(body)
   }
-  return { token, get: send('get'), post: send('post'), put: send('put'), delete: send('delete') }
+  return { token, get: send('get'), post: send('post'), put: send('put'), patch: send('patch'), delete: send('delete') }
 }
 export type Client = ReturnType<typeof client>
 export const guest = client()

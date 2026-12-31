@@ -9,7 +9,6 @@ import { useSettings } from '../../settings/SettingsContext'
 import { useApi } from '../../utils/useApi'
 import { useFormat } from '../../utils/useFormat'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 const EVENTS = { driver: DRIVER_EVENTS, owner: OWNER_EVENTS, admin: [] }
 
@@ -27,7 +26,7 @@ export function NotificationsSection() {
 
   return (
     <>
-      <div className={`card ${styles.block}`}>
+      <div className="panel">
         <h3>{t.notifications.channels}</h3>
         <div>
           <Switch
@@ -52,7 +51,7 @@ export function NotificationsSection() {
       </div>
 
       {events.length > 0 && (
-        <div className={`card ${styles.block}`}>
+        <div className="panel">
           <h3>{t.notifications.events}</h3>
           <div>
             {events.map((code) => (
@@ -86,7 +85,7 @@ function BrowserPermission() {
   const [permission, setPermission] = useState(supported ? Notification.permission : 'granted')
 
   if (permission === 'granted') return null
-  if (permission === 'denied') return <p className="muted">{t.notifications.blocked}</p>
+  if (permission === 'denied') return <p className="text-muted">{t.notifications.blocked}</p>
   return (
     <div>
       <button
@@ -107,14 +106,14 @@ function History() {
   const { data } = useApi(() => api.getNotifications(), [], 10_000)
 
   return (
-    <div className={`card ${styles.block}`}>
+    <div className="panel">
       <h3>{t.notifications.history}</h3>
-      {data?.length === 0 && <p className="muted">{t.notifications.empty}</p>}
+      {data?.items.length === 0 && <p className="text-muted">{t.notifications.empty}</p>}
       <ul>
-        {data?.map((item) => (
-          <li key={item.id} className={styles.item}>
+        {data?.items.slice(0, 10).map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-line py-2.75 not-first:border-t">
             <span>{describe(item)}</span>
-            <span className="muted">{format.dateTime(item.createdAt)}</span>
+            <span className="text-muted">{format.dateTime(item.createdAt)}</span>
           </li>
         ))}
       </ul>

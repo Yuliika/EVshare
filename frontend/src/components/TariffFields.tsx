@@ -35,9 +35,9 @@ export function TariffFields({ value, onChange }: Props) {
         />
       </label>
 
-      <fieldset className="fieldset">
-        <legend>{t.stationForm.days}</legend>
-        <div className="row">
+      <fieldset className="grid min-w-0 gap-3">
+        <legend className="mb-2 font-label">{t.stationForm.days}</legend>
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           {WEEK.map((day) => (
             <label key={day} className="check">
               <input
@@ -73,7 +73,7 @@ export function TariffFields({ value, onChange }: Props) {
       </label>
 
       {!allDay && (
-        <div className="row">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <label className="field">
             {t.stationForm.open}
             <input

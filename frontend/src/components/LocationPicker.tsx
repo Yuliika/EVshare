@@ -37,5 +37,5 @@ export function LocationPicker({ lat, lng, label, onChange }: Props) {
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) markerRef.current?.setLatLng([lat, lng])
   }, [lat, lng])
 
-  return <div ref={elementRef} className="map map--small" role="region" aria-label={label} />
+  return <div ref={elementRef} className="map h-64 rounded-card border border-line" role="region" aria-label={label} />
 }

@@ -4,13 +4,14 @@ import type sql from 'mssql'
 import { addMinutes, clock, toLocal, weekday } from '../clock.js'
 import { HOLD_MINUTES, OWNER_ANSWER_MINUTES } from '../config.js'
 import { insert, lock, one, query, transaction, update, type Tx } from '../db.js'
-import { AppError, bookingInactive, notFound } from '../errors.js'
+import { AppError, bookingInactive, membersOnly, notFound } from '../errors.js'
 import {
   connectorOf,
   dayOf,
   findBooking,
   findStation,
   findUser,
+  hasAccess,
   stationMap,
   type Booking,
 } from '../models.js'
@@ -52,6 +53,7 @@ bookingRoutes.post('/', async (req, res) => {
     await lock(tx, 'charging_stations', stationId)
     const station = await findStation(tx, stationId)
     if (!station || !connectorOf(station, connectorId)) throw notFound()
+    if (!(await hasAccess(tx, station.property, user))) throw membersOnly()
     const now = clock.now()
 
     // Водій тримає лише один слот: попередній непідтверджений знімаємо
@@ -67,7 +69,7 @@ bookingRoutes.post('/', async (req, res) => {
     }
 
     const day = toLocal(start).day
-    const slots = await buildSlots(tx, station, connectorId, day, now)
+    const slots = await buildSlots(tx, station, connectorId, day, now, user)
     const slot = slots.find((item) => item.start.getTime() === start.getTime())
     if (!slot?.free) throw new AppError(409, 'slotTaken', 'Слот зайнятий або недоступний')
 
@@ -94,7 +96,15 @@ bookingRoutes.post('/', async (req, res) => {
       price_per_kwh: tariff.price_per_kwh,
       session_fee: tariff.session_fee,
       idle_fee: tariff.idle_fee,
+      grace_minutes: tariff.grace_minutes,
     })
+    // Дочекався своєї черги (або знайшов інше місце на той самий час)
+    await query(
+      tx,
+      `UPDATE waitlist SET status = 'booked'
+       WHERE user_id = @user AND start_time = @start AND status IN ('waiting', 'offered')`,
+      { user, start },
+    )
     await log(tx, 'booking_created', { booking_id: id, user_id: user, station_id: stationId })
     return viewById(tx, id)
   })
@@ -151,6 +161,7 @@ bookingRoutes.post('/:id/confirm', async (req, res) => {
     } else {
       await update(tx, 'bookings', id, { status: 'confirmed', hold_expires_at: null })
       await log(tx, 'booking_confirmed', { booking_id: id, user_id: user })
+      await notify(tx, (await findUser(tx, user))!, 'bookingConfirmed', booking, { own: true })
     }
     await notify(tx, (await findUser(tx, station.owner_id))!, 'newRequest', booking)
     return viewById(tx, id)

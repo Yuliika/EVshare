@@ -26,6 +26,9 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
   ALLOW_ADMIN_REGISTRATION: flag.default(false),
   CHARGING_SPEED: z.coerce.number().positive().default(60),
+  // Скільки хвилин простою рахуємо щонайбільше. 720 — це 12 годин, тобто авто на всю ніч.
+  // Далі сервер закриває сесію сам, щоб рахунок не ріс без кінця
+  IDLE_MAX_MINUTES: z.coerce.number().int().positive().default(720),
   UPLOAD_DIR: z.string().default(path.join(BACKEND_DIR, 'uploads')), // тут лежать аватарки
 })
 
@@ -47,8 +50,8 @@ export const LATE_BOOKING_MINUTES = 10 // поточний слот можна �
 export const BOOKING_DAYS_AHEAD = 14 // наскільки наперед можна бронювати
 export const SERVICE_FEE_PERCENT = 10 // комісія сервісу
 export const OWNER_ANSWER_MINUTES = 30 // скільки власник може думати над запитом
-export const IDLE_FREE_MINUTES = 10 // перші хвилини простою після повної зарядки безкоштовні
-export const IDLE_MAX_MINUTES = 60 // далі зарядка завершується сама, щоб рахунок не ріс без кінця
+export const GRACE_MINUTES = 10 // пільговий час простою, якщо власник не задав свого
+export const OFFER_MINUTES = 10 // скільки тримаємо порт для першого в черзі
 export const SLOT_WARNING_MINUTES = 10 // за скільки хвилин до кінця слота попередити водія
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 export const PHONE_CODE_MINUTES = 10 // скільки діє код підтвердження телефону

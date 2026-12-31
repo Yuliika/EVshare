@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Чи виконується умова CSS, наприклад useMedia('(max-width: 56rem)')
+// Чи виконується умова CSS, наприклад useMedia('(width < 56rem)')
 export function useMedia(query: string) {
   const [matches, setMatches] = useState(() => matchMedia(query).matches)
   useEffect(() => {

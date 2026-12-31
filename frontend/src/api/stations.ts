@@ -2,10 +2,6 @@
 import { get } from './client'
 import type { PublicStats, Slot, Station } from './types'
 
-export function getStations(): Promise<Station[]> {
-  return get('/stations')
-}
-
 export function getStats(): Promise<PublicStats> {
   return get('/stations/stats')
 }

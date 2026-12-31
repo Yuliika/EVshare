@@ -33,7 +33,7 @@ export function PayButton({
         {t.payment.pay}
       </button>
       {error === 'notEnoughMoney' ? (
-        <p className="error-text" role="alert">
+        <p className="font-label text-danger-text" role="alert">
           {t.errors.notEnoughMoney}{' '}
           <Link to="/settings?section=payment">{t.payment.topUp}</Link>
         </p>

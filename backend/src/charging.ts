@@ -3,8 +3,6 @@ import type sql from 'mssql'
 import { addMinutes } from './clock.js'
 import {
   config,
-  IDLE_FREE_MINUTES,
-  IDLE_MAX_MINUTES,
   SERVICE_FEE_PERCENT,
   SLOT_WARNING_MINUTES,
 } from './config.js'
@@ -30,6 +28,10 @@ export const round1 = (value: number) => Number(value.toFixed(1))
 // Множення грошей у цілих копійках: дробові числа в JavaScript неточні (0.1 + 0.2 ≠ 0.3)
 const cents = (value: number) => Math.round(value * 100)
 const multiply = (a: number, b: number) => Math.round((cents(a) * cents(b)) / 100) / 100
+
+// Плата за простій: пільгові хвилини безкоштовні, далі кожна хвилина за ставкою власника
+export const idleFee = (idleMinutes: number, graceMinutes: number, feePerMinute: number) =>
+  multiply(Math.max(0, idleMinutes - graceMinutes), feePerMinute)
 
 // Показники на певний момент
 export interface Reading {
@@ -80,8 +82,8 @@ export function readNow({ session, booking, station }: FullSession, now: Date): 
   const full = energy >= need
   const energyKwh = round2(energy)
   // Простій рахуємо, лише коли він платний; перші хвилини безкоштовні
-  const idleMinutes = full && booking.idle_fee ? Math.min(elapsed - minutes, IDLE_MAX_MINUTES) : 0
-  const idleCost = multiply(Math.max(0, idleMinutes - IDLE_FREE_MINUTES), booking.idle_fee)
+  const idleMinutes = full && booking.idle_fee ? Math.min(elapsed - minutes, config.IDLE_MAX_MINUTES) : 0
+  const idleCost = idleFee(idleMinutes, booking.grace_minutes, booking.idle_fee)
   return {
     full,
     minutes,
@@ -116,14 +118,14 @@ export async function chargeDriver(tx: sql.Transaction, user: User, amount: numb
   return 'balance'
 }
 
-// Завершує зарядку: підсумок, статус бронювання й рух грошей.
+// Закриває сесію, коли місце звільнилося: підсумок, статус бронювання й рух грошей.
 // Водій і сесія вже мають бути замкнені
 export async function finishSession(
   tx: sql.Transaction,
   full: FullSession,
   driver: User,
   now: Date,
-  interrupted = false,
+  reason?: 'interrupted' | 'spotReleased', // чому закриваємо, якщо це зробив не водій
 ) {
   const { session, booking, station } = full
   const reading = readNow(full, now)
@@ -132,6 +134,7 @@ export async function finishSession(
 
   await update(tx, 'charging_sessions', session.id, {
     status: 'completed',
+    charged_at: reading.full ? (session.charged_at ?? chargedAt(session, reading)) : null,
     ended_at: now,
     end_percent: round2(reading.percent),
     energy_kwh: reading.energyKwh,
@@ -149,10 +152,14 @@ export async function finishSession(
   const income = round2(reading.cost - fee)
   const moves: [number, string, number, string][] = [
     // processing: водій ще не заплатив. Власник свої гроші отримує в будь-якому разі
-    [driver.id, 'payment', reading.cost, method ? 'completed' : 'processing'],
+    [driver.id, 'payment', round2(reading.cost - reading.idleCost), method ? 'completed' : 'processing'],
     [station.owner_id, 'service_fee', fee, 'completed'],
     [station.owner_id, 'owner_income', income, 'completed'],
   ]
+  // Простій — окремим рядком, щоб у звітах було видно, скільки коштували зайняті місця
+  if (reading.idleCost > 0) {
+    moves.push([driver.id, 'idle_fee', reading.idleCost, method ? 'completed' : 'processing'])
+  }
   for (const [user_id, type, amount, status] of moves) {
     await insert(tx, 'financial_transactions', {
       user_id,
@@ -164,11 +171,11 @@ export async function finishSession(
     })
   }
 
-  if (interrupted) await notify(tx, driver, 'interrupted', booking)
+  if (reason) await notify(tx, driver, reason, booking)
   else if (reading.full) await notifyOnce(tx, driver, 'charge100', booking)
   const owner = (await findUser(tx, station.owner_id))!
   await notify(tx, owner, 'chargingFinished', booking)
-  await notify(tx, owner, 'fundsCredited', booking, income)
+  await notify(tx, owner, 'fundsCredited', booking, { amount: income })
   await log(tx, 'charging_finished', {
     booking_id: booking.id,
     user_id: driver.id,
@@ -197,6 +204,10 @@ export async function recordActiveSessions(now: Date) {
   }
 }
 
+// Коли саме наповнилася батарея (планувальник помічає це із запізненням до 5 секунд)
+const chargedAt = (session: ChargingSession, reading: Reading) =>
+  addMinutes(session.started_at, reading.minutes / config.CHARGING_SPEED)
+
 async function recordSession(
   tx: sql.Transaction,
   full: FullSession,
@@ -206,16 +217,26 @@ async function recordSession(
 ) {
   const { session, booking } = full
   if (faulty.has(connectorKey(booking.station_id, booking.connector_number))) {
-    return finishSession(tx, full, driver, now, true) // конектор зламався
+    return finishSession(tx, full, driver, now, 'interrupted') // конектор зламався
   }
   const reading = readNow(full, now)
-  // Якщо простій платний, зарядка триває, доки водій не від'єднає авто
-  if (reading.full && (!booking.idle_fee || reading.idleMinutes >= IDLE_MAX_MINUTES)) {
+  // Якщо простій платний, сесія триває, доки водій не забере авто
+  if (reading.full && (!booking.idle_fee || reading.idleMinutes >= config.IDLE_MAX_MINUTES)) {
     return finishSession(tx, full, driver, now)
   }
-  await saveMeterValue(tx, session.id, reading, now)
-  if (reading.full) await notifyOnce(tx, driver, 'charge100', booking)
-  else if (reading.percent >= 80) await notifyOnce(tx, driver, 'charge80', booking)
+  // Поки авто стоїть повним, лічильник не змінюється, тож записуємо його востаннє
+  if (!session.charged_at) await saveMeterValue(tx, session.id, reading, now)
+  if (reading.full) {
+    if (!session.charged_at) {
+      await update(tx, 'charging_sessions', session.id, { charged_at: chargedAt(session, reading) })
+    }
+    await notifyOnce(tx, driver, 'charge100', booking)
+    // Нагадуємо, коли минула половина пільгового часу, і ще раз, коли пішла плата
+    if (reading.idleMinutes * 2 >= booking.grace_minutes) await notifyOnce(tx, driver, 'freeSpot', booking)
+    if (reading.idleMinutes > booking.grace_minutes) {
+      await notifyOnce(tx, driver, 'idleStarted', booking, { amount: booking.idle_fee })
+    }
+  } else if (reading.percent >= 80) await notifyOnce(tx, driver, 'charge80', booking)
   if (now >= addMinutes(booking.end_time, -SLOT_WARNING_MINUTES)) {
     await notifyOnce(tx, driver, 'tenMinutes', booking)
   }

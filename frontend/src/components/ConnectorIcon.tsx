@@ -26,7 +26,7 @@ const OUTLINE: Record<ConnectorType, string> = {
 // Малюнок роз'єму. Поруч завжди є його назва
 export function ConnectorIcon({ type, size = 22 }: { type: ConnectorType; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className="flex-none">
       <path d={OUTLINE[type]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       {PINS[type].map(([x, y, r]) => (
         <circle key={`${x} ${y}`} cx={x} cy={y} r={r} fill="currentColor" />

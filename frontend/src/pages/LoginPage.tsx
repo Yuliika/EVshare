@@ -5,7 +5,6 @@ import { HOME_BY_ROLE, useAuth } from '../auth/AuthContext'
 import { ErrorText } from '../components/DataState'
 import { useSettings } from '../settings/SettingsContext'
 import { useAction } from '../utils/useApi'
-import styles from './LoginPage.module.css'
 
 // Тестові облікові записи з database/seed.sql. Перед справжнім запуском сайту їх треба прибрати
 const DEMO_PASSWORD = 'demo1234'
@@ -44,17 +43,17 @@ export function LoginPage() {
   }
 
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${title}`}</title>
       <h1>{title}</h1>
 
-      <div className={styles.layout}>
-        <form className="card form" onSubmit={submit}>
+      <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <form className="card grid max-w-2xl gap-5 p-panel" onSubmit={submit}>
           {isRegister && (
             <>
-              <fieldset className="fieldset">
-                <legend>{t.auth.role}</legend>
-                <div className="row">
+              <fieldset className="grid min-w-0 gap-3">
+                <legend className="mb-2 font-label">{t.auth.role}</legend>
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                   {ROLES.map((item) => (
                     <label key={item} className="check">
                       <input
@@ -103,7 +102,7 @@ export function LoginPage() {
             {isRegister && <small>{t.auth.passwordHint}</small>}
           </label>
           <ErrorText code={error} />
-          <div className="row">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             <button className="button" disabled={busy}>
               {isRegister ? t.auth.submitRegister : t.auth.submitLogin}
             </button>
@@ -122,9 +121,9 @@ export function LoginPage() {
           </div>
         </form>
 
-        <section className={`card ${styles.demo}`}>
-          <h2>{t.auth.demoTitle}</h2>
-          <p className="muted">{t.auth.demoText}</p>
+        <section className="card grid gap-3.5 p-6">
+          <h2 className="text-xl">{t.auth.demoTitle}</h2>
+          <p className="text-muted">{t.auth.demoText}</p>
           {ROLES.map((item) => (
             <button
               key={item}

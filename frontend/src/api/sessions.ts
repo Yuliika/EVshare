@@ -10,6 +10,7 @@ export function startSession(bookingId: number): Promise<Session> {
   return post('/sessions', { bookingId })
 }
 
+// Водій забирає авто: зупиняються і зарядка, і плата за простій
 export function stopSession(id: number): Promise<Session> {
   return post(`/sessions/${id}/stop`)
 }

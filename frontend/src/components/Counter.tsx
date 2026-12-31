@@ -27,7 +27,7 @@ export function Counter({ value }: { value: number }) {
     <span ref={ref}>
       <span aria-hidden="true">{format.number(shown)}</span>
       {/* Програма читання з екрана прочитає одразу кінцеве число */}
-      <span className="visually-hidden">{format.number(value)}</span>
+      <span className="sr-only">{format.number(value)}</span>
     </span>
   )
 }

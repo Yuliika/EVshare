@@ -42,11 +42,36 @@ export interface ScheduleDay {
   price_per_kwh: number
   session_fee: number
   idle_fee: number
+  grace_minutes: number // пільговий час: перші хвилини простою безкоштовні
 }
 
+// Об'єкт: житловий комплекс або бізнес-центр із паркінгом
+export interface Property {
+  id: number
+  owner_id: number
+  name_uk: string
+  name_en: string
+  type: 'residential' | 'business'
+  city: string
+  address_uk: string
+  address_en: string
+  latitude: number
+  longitude: number
+  description_uk: string
+  description_en: string
+  access_mode: 'public' | 'members' // members: лише мешканці чи працівники
+  access_instructions: string
+  gate_code: string
+}
+
+// Станція — це одне паркомісце об'єкта з портами
 export interface Station {
   id: number
   owner_id: number
+  property_id: number
+  property: Property
+  spot_number: string
+  charging_only: boolean
   name_uk: string
   name_en: string
   address_uk: string
@@ -77,6 +102,7 @@ export interface Booking {
   price_per_kwh: number
   session_fee: number
   idle_fee: number
+  grace_minutes: number
 }
 
 export interface ChargingSession {
@@ -84,6 +110,7 @@ export interface ChargingSession {
   booking_id: number
   status: 'active' | 'completed'
   started_at: Date
+  charged_at: Date | null // коли батарея наповнилася
   battery_kwh: number
   start_percent: number
   end_percent: number | null
@@ -109,17 +136,61 @@ export interface EventLog {
   booking_id: number | null
   created_at: Date
   resolved_at: Date | null
-  channels: string | null
+}
+
+export interface Notification {
+  id: number
+  user_id: number
+  type: string
+  text: string
+  is_read: boolean
+  created_at: Date
+  station_id: number | null
+  booking_id: number | null
   amount: number | null
+  channels: string
+  shown_at: Date | null
+}
+
+export interface WaitlistEntry {
+  id: number
+  property_id: number
+  user_id: number
+  start_time: Date
+  connector_type: string | null
+  status: 'waiting' | 'offered' | 'booked' | 'expired' | 'cancelled'
+  station_id: number | null
+  connector_number: number | null
+  offer_expires_at: Date | null
+  created_at: Date
 }
 
 export async function findUser(tx: Tx, id: number): Promise<User | undefined> {
   return one<User>(tx, 'SELECT * FROM users WHERE id = @id', { id })
 }
 
-// Станції разом із графіками. Два запити для будь-якої кількості станцій
+export async function loadProperties(tx: Tx, where = '1 = 1', values: Values = {}): Promise<Property[]> {
+  return query<Property>(tx, `SELECT p.* FROM properties AS p WHERE ${where} ORDER BY p.id`, values)
+}
+
+export async function findProperty(tx: Tx, id: number): Promise<Property | undefined> {
+  return (await loadProperties(tx, 'p.id = @id', { id }))[0]
+}
+
+// Чи може водій тут бронювати: об'єкт відкритий для всіх або водій є у списку мешканців
+export async function hasAccess(tx: Tx, property: Property, userId: number): Promise<boolean> {
+  if (property.access_mode === 'public') return true
+  const member = await one(
+    tx,
+    'SELECT id FROM property_members WHERE property_id = @property AND user_id = @userId',
+    { property: property.id, userId },
+  )
+  return !!member
+}
+
+// Станції разом із графіками та об'єктами. Три запити для будь-якої кількості станцій
 export async function loadStations(tx: Tx, where = '1 = 1', values: Values = {}): Promise<Station[]> {
-  const rows = await query<Omit<Station, 'connectors' | 'schedule'> & { connectors: string }>(
+  const rows = await query<Omit<Station, 'connectors' | 'schedule' | 'property'> & { connectors: string }>(
     tx,
     `SELECT s.* FROM charging_stations AS s WHERE ${where} ORDER BY s.id`,
     values,
@@ -127,7 +198,7 @@ export async function loadStations(tx: Tx, where = '1 = 1', values: Values = {})
   if (!rows.length) return []
   const days = await query<ScheduleDay>(
     tx,
-    `SELECT t.station_id, t.weekday, t.price_per_kwh, t.session_fee, t.idle_fee,
+    `SELECT t.station_id, t.weekday, t.price_per_kwh, t.session_fee, t.idle_fee, t.grace_minutes,
        DATEDIFF(MINUTE, '00:00', t.open_time) AS [open],
        -- 00:00 у полі close_time означає північ, кінець доби
        ISNULL(NULLIF(DATEDIFF(MINUTE, '00:00', t.close_time), 0), 1440) AS [close]
@@ -137,8 +208,15 @@ export async function loadStations(tx: Tx, where = '1 = 1', values: Values = {})
     values,
   )
   const byStation = Map.groupBy(days, (item) => item.station_id)
+  const properties = await loadProperties(
+    tx,
+    `p.id IN (SELECT s.property_id FROM charging_stations AS s WHERE ${where})`,
+    values,
+  )
+  const byId = new Map(properties.map((property) => [property.id, property]))
   return rows.map((row) => ({
     ...row,
+    property: byId.get(row.property_id)!,
     connectors: JSON.parse(row.connectors),
     schedule: byStation.get(row.id) ?? [],
   }))

@@ -83,6 +83,7 @@ sessionRoutes.post('/', async (req, res) => {
       station_id: station.id,
       connector_number: booking.connector_number,
     })
+    await notify(tx, user, 'chargingStarted', booking, { own: true })
     await notify(tx, (await findUser(tx, station.owner_id))!, 'carConnected', booking)
     return sessionView(full, now)
   })
@@ -115,6 +116,7 @@ sessionRoutes.get('/:id', async (req, res) => {
   res.json(sessionView(await findOwn(null, id, currentUser(res).id), clock.now()))
 })
 
+// Водій від'єднав кабель і забрав авто: зарядка й плата за простій зупиняються
 sessionRoutes.post('/:id/stop', async (req, res) => {
   const { id } = parse(idParam, req.params)
   const userId = currentUser(res).id
@@ -145,7 +147,8 @@ sessionRoutes.post('/:id/pay', async (req, res) => {
       await update(tx, 'charging_sessions', id, { paid: true, payment_method: method })
       await query(
         tx,
-        `UPDATE financial_transactions SET status = 'completed' WHERE session_id = @id AND type = 'payment'`,
+        `UPDATE financial_transactions SET status = 'completed' 
+         WHERE session_id = @id AND type IN ('payment', 'idle_fee')`,
         { id },
       )
     }

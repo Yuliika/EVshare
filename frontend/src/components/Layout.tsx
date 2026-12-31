@@ -19,7 +19,7 @@ export function Layout() {
       <main
         id="content"
         tabIndex={-1}
-        style={{ minHeight: pathname === '/map' ? 0 : '65vh', outline: 'none' }}
+        className={`outline-none ${pathname === '/map' ? '' : 'min-h-[65vh]'}`}
       >
         <Outlet />
       </main>

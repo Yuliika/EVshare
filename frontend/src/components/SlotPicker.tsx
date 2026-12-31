@@ -5,7 +5,6 @@ import { nextDays, toDateKey } from '../utils/date'
 import { useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
 import { DataState } from './DataState'
-import styles from './SlotPicker.module.css'
 
 export interface SlotChoice {
   connectorId: number
@@ -35,13 +34,13 @@ export function SlotPicker({ station, value, onChange }: Props) {
     slot.free ? undefined : `${format.time(slot.start)}, ${t.slots.taken}`
 
   return (
-    <div className={styles.picker}>
-      <div className={styles.group} role="group" aria-label={t.common.connector}>
+    <div className="grid grid-cols-1 gap-6">
+      <div className="flex flex-wrap gap-2.5" role="group" aria-label={t.common.connector}>
         {station.connectors.map((item) => (
           <button
             key={item.id}
             type="button"
-            className={styles.choice}
+            className="choice"
             aria-pressed={item.id === value.connectorId}
             onClick={() => onChange({ connectorId: item.id, start: null })}
           >
@@ -50,12 +49,12 @@ export function SlotPicker({ station, value, onChange }: Props) {
         ))}
       </div>
 
-      <div className={styles.group} role="group" aria-label={t.slots.day}>
+      <div className="flex flex-wrap gap-2.5" role="group" aria-label={t.slots.day}>
         {nextDays(7).map((day) => (
           <button
             key={toDateKey(day)}
             type="button"
-            className={`${styles.choice} ${styles.day}`}
+            className="choice grid text-center"
             aria-pressed={toDateKey(day) === date}
             onClick={() => {
               setDate(toDateKey(day))
@@ -75,12 +74,12 @@ export function SlotPicker({ station, value, onChange }: Props) {
         slots && (
           <>
             {slots.length === 0 && <p>{t.slots.none}</p>}
-            <div className={styles.slots}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
               {slots.map((slot) => (
                 <button
                   key={slot.start}
                   type="button"
-                  className={`${styles.choice} ${slot.free ? '' : styles.taken}`}
+                  className={`choice ${slot.free ? '' : 'line-through'}`}
                   disabled={!slot.free}
                   aria-label={slotLabel(slot)}
                   aria-pressed={slot.start === value.start}
@@ -90,7 +89,7 @@ export function SlotPicker({ station, value, onChange }: Props) {
                 </button>
               ))}
             </div>
-            {slots.length > 0 && <p className={`muted ${styles.note}`}>{t.slots.note}</p>}
+            {slots.length > 0 && <p className="text-muted text-sm">{t.slots.note}</p>}
           </>
         )
       )}

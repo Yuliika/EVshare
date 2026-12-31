@@ -8,7 +8,6 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { useSettings } from '../../settings/SettingsContext'
 import { useAction } from '../../utils/useApi'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 // Безпека: пароль і підтвердження телефону
 export function SecuritySection() {
@@ -45,7 +44,7 @@ function PasswordForm() {
   }
 
   return (
-    <form className={`card ${styles.block}`} onSubmit={submit} onChange={clear}>
+    <form className="panel" onSubmit={submit} onChange={clear}>
       <h3>{t.security.password}</h3>
       <label className="field">
         {t.security.current}
@@ -80,14 +79,14 @@ function PasswordForm() {
           onChange={(event) => setRepeat(event.target.value)}
         />
       </label>
-      {mismatch && <p className="error-text">{t.security.mismatch}</p>}
-      <div className="row">
+      {mismatch && <p className="font-label text-danger-text">{t.security.mismatch}</p>}
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <button className="button" disabled={busy || mismatch}>
           {t.security.change}
         </button>
         <SaveStatus saved={saved} error={error} />
       </div>
-      {saved && <p className="muted">{t.security.changed}</p>}
+      {saved && <p className="text-muted">{t.security.changed}</p>}
     </form>
   )
 }
@@ -101,7 +100,7 @@ function PhoneBlock({ user }: { user: User }) {
   const [code, setCode] = useState('')
 
   return (
-    <section className={`card ${styles.block}`}>
+    <section className="panel">
       <h3>{t.profile.phone}</h3>
       {user.phone ? (
         <p>
@@ -130,15 +129,14 @@ function PhoneBlock({ user }: { user: User }) {
           </div>
           {sentCode && (
             <form
-              className={styles.block}
-              style={{ padding: 0 }}
+              className="grid gap-4.5"
               onSubmit={(event) => {
                 event.preventDefault()
                 run(async () => setUser(await api.verifyPhone(code)))
               }}
             >
-              <p className={styles.sms} role="status">
-                {t.security.smsDemo} <strong dir="ltr">{sentCode}</strong>
+              <p className="rounded-lg border-s-4 border-accent-2 bg-page px-4 py-3" role="status">
+                {t.security.smsDemo} <strong dir="ltr" className="text-xl tracking-[0.12em]">{sentCode}</strong>
               </p>
               <label className="field">
                 {t.security.code}

@@ -6,10 +6,10 @@ export function MessagePage({ title, text }: { title: string; text: string }) {
   const { t } = useSettings()
 
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${title}`}</title>
       <h1>{title}</h1>
-      <p className="muted" style={{ marginBlock: '1rem 2rem' }}>
+      <p className="mt-4 mb-8 text-muted">
         {text}
       </p>
       <Link to="/" className="button">

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import type { Station } from '../api'
+import type { Property } from '../api'
 import { useSettings } from '../settings/SettingsContext'
 import type { Point } from '../utils/cities'
-import { countFree, stationState } from '../utils/stations'
+import { countFree, propertyPorts, stationState } from '../utils/stations'
 import { createMap, createPin } from './leaflet'
 
 // Що показати на мапі. Коли змінюється key, мапа переїжджає до нових точок
@@ -13,17 +13,18 @@ export interface MapView {
 }
 
 interface Props {
-  stations: Station[]
+  properties: Property[]
   view: MapView
   me: Point | null // де зараз людина
   selectedId: number | null
-  onSelect: (station: Station) => void
+  onSelect: (property: Property) => void
   // Скільки пікселів згори та знизу закрито кнопками й висувною панеллю
   padding: { top: number; bottom: number }
 }
 
-// Мапа зі станціями. Leaflet сам малює всередині <div>, тому керуємо ним через useEffect
-export function StationMap({ stations, view, me, selectedId, onSelect, padding }: Props) {
+// Мапа об'єктів. Число на позначці — скільки портів вільно.
+// Leaflet сам малює всередині <div>, тому керуємо ним через useEffect
+export function PropertyMap({ properties, view, me, selectedId, onSelect, padding }: Props) {
   const { t, language, local } = useSettings()
   const elementRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -52,7 +53,7 @@ export function StationMap({ stations, view, me, selectedId, onSelect, padding }
     }
   }, [])
 
-  // Оновлюємо позначки, коли змінився список станцій, вибір або мова
+  // Оновлюємо позначки, коли змінився список об'єктів, вибір або мова
   useEffect(() => {
     const layer = layerRef.current!
     const markers = markersRef.current
@@ -60,28 +61,29 @@ export function StationMap({ stations, view, me, selectedId, onSelect, padding }
     layer.clearLayers()
     markers.clear()
 
-    for (const station of stations) {
-      const selected = station.id === selectedId
-      const className = `pin--${stationState(station)} ${selected ? 'pin--selected' : ''}`
-      const marker = L.marker([station.lat, station.lng], {
-        icon: createPin(className, String(countFree(station))),
+    for (const property of properties) {
+      const ports = propertyPorts(property)
+      const selected = property.id === selectedId
+      const className = `pin--${stationState(ports)} ${selected ? 'pin--selected' : ''}`
+      const marker = L.marker([property.lat, property.lng], {
+        icon: createPin(className, String(countFree(ports))),
         zIndexOffset: selected ? 1000 : 0,
       })
-      marker.on('click', () => onSelectRef.current(station))
+      marker.on('click', () => onSelectRef.current(property))
       // Клавіша Enter на позначці працює так само, як натискання мишею
       marker.on('keypress', (event) => {
-        if ((event as L.LeafletKeyboardEvent).originalEvent.key === 'Enter') onSelectRef.current(station)
+        if ((event as L.LeafletKeyboardEvent).originalEvent.key === 'Enter') onSelectRef.current(property)
       })
       marker.addTo(layer)
-      markers.set(station.id, marker)
+      markers.set(property.id, marker)
       const element = marker.getElement()
       element?.setAttribute(
         'aria-label',
-        `${local(station.name)}. ${t.station.free}: ${countFree(station)} ${t.station.of} ${station.connectors.length}`,
+        `${local(property.name)}. ${t.property.freePorts}: ${countFree(ports)} ${t.station.of} ${ports.connectors.length}`,
       )
-      if (station.id === focusedId) element?.focus({ preventScroll: true })
+      if (property.id === focusedId) element?.focus({ preventScroll: true })
     }
-  }, [stations, selectedId, language])
+  }, [properties, selectedId, language])
 
   // Синя позначка «я тут»
   useEffect(() => {
@@ -105,11 +107,11 @@ export function StationMap({ stations, view, me, selectedId, onSelect, padding }
     )
   }, [view.key])
 
-  // Вибрану станцію завжди видно
+  // Вибраний об'єкт завжди видно
   useEffect(() => {
-    const station = stations.find((item) => item.id === selectedId)
-    if (station) mapRef.current!.panInside([station.lat, station.lng], edges(50))
+    const property = properties.find((item) => item.id === selectedId)
+    if (property) mapRef.current!.panInside([property.lat, property.lng], edges(50))
   }, [selectedId, padding.bottom])
 
-  return <div ref={elementRef} className="map" role="region" aria-label={t.map.mapLabel} />
+  return <div ref={elementRef} className="map map--page" role="region" aria-label={t.map.mapLabel} />
 }

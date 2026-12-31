@@ -6,6 +6,7 @@ import { notFound } from '../errors.js'
 import { connectorOf, findStation, loadStations } from '../models.js'
 import { buildSlots } from '../rules.js'
 import { idParam, parse, slotsQuery, stationsQuery } from '../schemas.js'
+import { maybeUser } from '../security.js'
 import { stationViews } from '../views.js'
 
 export const stationRoutes = Router()
@@ -55,5 +56,7 @@ stationRoutes.get('/:id/slots', async (req, res) => {
   const { connectorId, date } = parse(slotsQuery, req.query)
   const station = await findStation(null, id)
   if (!station || !connectorOf(station, connectorId)) throw notFound()
-  res.json(await buildSlots(null, station, connectorId, date, clock.now()))
+  // Порт, запропонований водієві з черги, для нього вільний, а для інших зайнятий
+  const user = await maybeUser(req)
+  res.json(await buildSlots(null, station, connectorId, date, clock.now(), user?.id ?? null))
 })

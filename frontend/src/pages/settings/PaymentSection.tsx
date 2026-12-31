@@ -6,7 +6,6 @@ import { Switch } from '../../components/Switch'
 import { useSettings } from '../../settings/SettingsContext'
 import { useFormat } from '../../utils/useFormat'
 import { useSaver } from '../../utils/useSaver'
-import styles from './SettingsPage.module.css'
 
 // Водій: баланс, картки, автосписання. Усе це імітація.
 // Повного номера картки навмисно не питаємо, навіть на сторінці
@@ -35,7 +34,7 @@ export function PaymentSection() {
   return (
     <>
       <form
-        className={`card ${styles.block}`}
+        className="panel"
         onChange={topUp.clear}
         onSubmit={(event) => {
           event.preventDefault()
@@ -43,10 +42,10 @@ export function PaymentSection() {
         }}
       >
         <h3>{t.payment.balance}</h3>
-        <p className={styles.balance}>{format.money(user.balance)}</p>
+        <p className="text-[2.2rem] font-bold tabular-nums">{format.money(user.balance)}</p>
         {chosenCard ? (
           <>
-            <div className="row">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
               <label className="field">
                 {t.payment.amount}
                 <input
@@ -70,7 +69,7 @@ export function PaymentSection() {
                 </select>
               </label>
             </div>
-            <div className="row">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
               <button className="button" disabled={topUp.busy}>
                 {t.payment.topUp}
               </button>
@@ -78,11 +77,11 @@ export function PaymentSection() {
             </div>
           </>
         ) : (
-          <p className="muted">{t.payment.needCard}</p>
+          <p className="text-muted">{t.payment.needCard}</p>
         )}
       </form>
 
-      <div className={`card ${styles.block}`}>
+      <div className="panel">
         <h3>{t.payment.afterCharging}</h3>
         <Switch
           label={t.payment.auto}
@@ -111,7 +110,7 @@ export function PaymentSection() {
       </div>
 
       <form
-        className={`card ${styles.block}`}
+        className="panel"
         onSubmit={(event) => {
           event.preventDefault()
           cards.send(
@@ -121,10 +120,10 @@ export function PaymentSection() {
         }}
       >
         <h3>{t.payment.cards}</h3>
-        {payment.cards.length === 0 && <p className="muted">{t.payment.noCards}</p>}
+        {payment.cards.length === 0 && <p className="text-muted">{t.payment.noCards}</p>}
         <ul>
           {payment.cards.map((card) => (
-            <li key={card.id} className={styles.item}>
+            <li key={card.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-line py-2.75 not-first:border-t">
               <bdi dir="ltr">{cardName(card)}</bdi>
               <button
                 type="button"
@@ -138,7 +137,7 @@ export function PaymentSection() {
             </li>
           ))}
         </ul>
-        <div className="row">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <label className="field">
             {t.payment.brand}
             <select value={brand} onChange={(e) => setBrand(e.target.value as Card['brand'])}>
@@ -161,8 +160,8 @@ export function PaymentSection() {
             />
           </label>
         </div>
-        <p className="muted">{t.payment.safety}</p>
-        <div className="row">
+        <p className="text-muted">{t.payment.safety}</p>
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <button className="button button--outline" disabled={cards.busy}>
             {t.payment.addCard}
           </button>

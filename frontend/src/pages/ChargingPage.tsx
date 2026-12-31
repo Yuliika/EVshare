@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, type Booking, type ErrorCode, type Session } from '../api'
+import { api, type Booking, type ErrorCode, type Session, type SessionStage } from '../api'
 import { AccessInfo } from '../components/AccessInfo'
 import { Battery } from '../components/Battery'
 import { DataState, ErrorText } from '../components/DataState'
 import { PayButton } from '../components/PayButton'
 import { ReceiptRows } from '../components/Receipt'
-import { StatusBadge } from '../components/StatusBadge'
+import { StatusBadge, type Tone } from '../components/StatusBadge'
 import { useSettings } from '../settings/SettingsContext'
 import { errorCode, useAction, useApi } from '../utils/useApi'
 import { useFormat } from '../utils/useFormat'
 import { useNow } from '../utils/useNow'
 import { NotFoundPage } from './NotFoundPage'
-import styles from './ChargingPage.module.css'
 
-// Зарядка за бронюванням: почати → стежити → зупинити → чек
+// Зарядка за бронюванням: почати → стежити → батарея повна → забрати авто → чек
 export function ChargingPage() {
   const { t, local } = useSettings()
   const id = Number(useParams().bookingId)
@@ -22,14 +21,14 @@ export function ChargingPage() {
 
   if (error === 'notFound') return <NotFoundPage />
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.charging}`}</title>
       <h1>{t.pages.charging}</h1>
       {!booking ? (
         <DataState loading error={error} onRetry={reload} />
       ) : (
         <>
-          <p className="lead">
+          <p className="mt-3 max-w-2xl text-lg text-muted">
             {local(booking.station.name)}, {booking.connector.type} {booking.connector.powerKw}{' '}
             {t.station.kw}
           </p>
@@ -53,7 +52,7 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
 
   if (booking.status === 'pending') {
     return (
-      <section className={`card ${styles.panel}`}>
+      <section className="card mt-8 max-w-176 space-y-6 p-panel">
         <p>{t.charging.pending}</p>
         <Link to={`/stations/${booking.station.id}/booking?booking=${booking.id}`} className="button">
           {t.charging.toConfirm}
@@ -63,7 +62,7 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
   }
   if (booking.status === 'requested') {
     return (
-      <section className={`card ${styles.panel}`}>
+      <section className="card mt-8 max-w-176 space-y-6 p-panel">
         <p>{t.booking.requestedText}</p>
         <Link to="/bookings" className="button button--outline">
           {t.booking.toBookings}
@@ -73,7 +72,7 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
   }
   if (booking.status !== 'confirmed' || now >= Date.parse(booking.end)) {
     return (
-      <section className={`card ${styles.panel}`}>
+      <section className="card mt-8 max-w-176 space-y-6 p-panel">
         <p>{t.charging.noShow}</p>
         <Link to="/map" className="button">
           {t.charging.findStation}
@@ -84,7 +83,7 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
 
   const early = now < Date.parse(booking.canStartFrom)
   return (
-    <section className={`card ${styles.panel}`}>
+    <section className="card mt-8 max-w-176 space-y-6 p-panel">
       <Battery percent={0} charging={false} />
       <p>
         {early
@@ -110,6 +109,13 @@ function StartPanel({ booking, onStarted }: { booking: Booking; onStarted: () =>
   )
 }
 
+const STAGE_TONE: Record<SessionStage, Tone> = {
+  charging: 'ok',
+  grace: 'warn',
+  idle: 'danger',
+  done: 'muted',
+}
+
 // Під час зарядки та після неї
 function LiveSession({ sessionId }: { sessionId: number }) {
   const { t } = useSettings()
@@ -128,27 +134,18 @@ function LiveSession({ sessionId }: { sessionId: number }) {
     return <DataState loading error={watchError} onRetry={() => location.reload()} />
   }
 
-  const { active } = session
+  const { active, stage } = session
   return (
-    <section className={`card ${styles.panel}`}>
+    <section className="card mt-8 max-w-176 space-y-6 p-panel">
       <div role="status">
-        <StatusBadge tone={active ? 'ok' : 'muted'}>
-          {active ? t.charging.inProgress : t.charging.finished}
-        </StatusBadge>
+        <StatusBadge tone={STAGE_TONE[stage]}>{t.charging.stage[stage]}</StatusBadge>
       </div>
-      <Battery percent={session.percent} charging={active} />
+      <Battery percent={session.percent} charging={stage === 'charging'} />
 
       {active ? (
         <>
-          {session.percent >= 100 && session.idleFee > 0 && (
-            <p role="status">
-              <StatusBadge tone="warn">{t.charging.full}</StatusBadge>
-              <br />
-              {t.charging.idleNote} {t.receipt.idle}: {session.idleMinutes} {t.common.min},{' '}
-              {format.money(session.idleCost)}
-            </p>
-          )}
-          <dl className={styles.counters}>
+          {stage !== 'charging' && <IdleTimer session={session} />}
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-5 [&_dd]:text-3xl [&_dd]:font-bold [&_dd]:tabular-nums [&_dt]:text-muted">
             <div>
               <dt>{t.common.energy}</dt>
               <dd>{format.energy(session.energyKwh)}</dd>
@@ -172,18 +169,18 @@ function LiveSession({ sessionId }: { sessionId: number }) {
           </dl>
           <button
             type="button"
-            className="button button--danger"
+            className={`button ${stage === 'charging' ? 'button--danger' : ''}`}
             disabled={busy}
             onClick={() => run(async () => setSession(await api.stopSession(session.id)))}
           >
-            {t.charging.stop}
+            {stage === 'charging' ? t.charging.stop : t.charging.pickUp}
           </button>
-          <p className="muted">{t.charging.demoNote}</p>
+          <p className="text-muted">{t.charging.demoNote}</p>
         </>
       ) : (
         <>
           <ReceiptRows session={session} />
-          <div className="row">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             {!session.paid && (
               <PayButton session={session} onPaid={setSession} />
             )}
@@ -195,5 +192,30 @@ function LiveSession({ sessionId }: { sessionId: number }) {
       )}
       <ErrorText code={error ?? watchError} />
     </section>
+  )
+}
+
+// Батарея повна, а авто ще на місці: спершу безкоштовні хвилини, потім плата, що зростає
+function IdleTimer({ session }: { session: Session }) {
+  const { t } = useSettings()
+  const format = useFormat()
+  const paying = session.stage === 'idle'
+  const freeLeft = Math.max(0, session.graceMinutes - session.idleMinutes)
+
+  return (
+    <div className={`rounded-xl border border-s-5 px-5 py-4 ${paying ? 'border-danger' : 'border-warn'}`}>
+      <p>{paying ? t.charging.idleCost : t.charging.freeLeft}</p>
+      <p
+        className={`text-[clamp(2.2rem,9vw,3.25rem)] leading-[1.2] font-bold tabular-nums ${paying ? 'text-danger-text' : 'text-warn-text'}`}
+        role="timer"
+      >
+        {paying ? format.money(session.idleCost) : `${freeLeft} ${t.common.min}`}
+      </p>
+      <p>
+        {t.charging.standing}: {session.idleMinutes} {t.common.min}.{' '}
+        {paying ? t.charging.rate : t.charging.thenRate}: {format.money(session.idleFee)}/{t.common.min}
+      </p>
+      <p className="text-muted">{t.charging.pickUpNote}</p>
+    </div>
   )
 }

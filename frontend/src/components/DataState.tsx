@@ -3,13 +3,13 @@ import { useSettings } from '../settings/SettingsContext'
 
 export function Loading() {
   const { t } = useSettings()
-  return <p className="container page muted">{t.common.loading}</p>
+  return <p className="content-width py-page text-muted">{t.common.loading}</p>
 }
 
 // Рядок із помилкою під кнопкою або формою
 export function ErrorText({ code }: { code: ErrorCode | null }) {
   const { t } = useSettings()
-  return code && <p className="error-text" role="alert">{t.errors[code]}</p>
+  return code && <p className="font-label text-danger-text" role="alert">{t.errors[code]}</p>
 }
 
 interface Props {
@@ -23,7 +23,7 @@ export function DataState({ loading, error, onRetry }: Props) {
   const { t } = useSettings()
   if (error) {
     return (
-      <div className="stack">
+      <div className="grid justify-items-start gap-4">
         <ErrorText code={error} />
         <button type="button" className="button button--outline" onClick={onRetry}>
           {t.common.retry}
@@ -31,5 +31,5 @@ export function DataState({ loading, error, onRetry }: Props) {
       </div>
     )
   }
-  return loading ? <p className="muted">{t.common.loading}</p> : null
+  return loading ? <p className="text-muted">{t.common.loading}</p> : null
 }

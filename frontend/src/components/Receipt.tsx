@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import type { Session } from '../api'
 import { useSettings } from '../settings/SettingsContext'
 import { useFormat } from '../utils/useFormat'
-import styles from './Receipt.module.css'
 
 // Рядки чека. Показуємо і в окремому вікні, і після завершення зарядки
 export function ReceiptRows({ session }: { session: Session }) {
@@ -18,10 +17,18 @@ export function ReceiptRows({ session }: { session: Session }) {
     [t.common.price, `${format.price(session.pricePerKwh)} ${t.station.perKwh}`],
   ]
   if (session.sessionFee > 0) rows.push([t.receipt.sessionFee, format.money(session.sessionFee)])
-  if (session.idleCost > 0) {
+  if (session.idleMinutes > 0) {
+    // «25 хв, з них безкоштовно 10 хв, 30,00 ₴»
+    const free = Math.min(session.idleMinutes, session.graceMinutes)
     rows.push([
       t.receipt.idle,
-      `${session.idleMinutes} ${t.common.min}, ${format.money(session.idleCost)}`,
+      [
+        `${session.idleMinutes} ${t.common.min}`,
+        free > 0 && `${t.receipt.idleFree} ${free} ${t.common.min}`,
+        format.money(session.idleCost),
+      ]
+        .filter(Boolean)
+        .join(', '),
     ])
   }
   if (!session.active) {
@@ -34,16 +41,16 @@ export function ReceiptRows({ session }: { session: Session }) {
   }
 
   return (
-    <dl className={styles.rows}>
+    <dl className="my-5">
       {rows.map(([name, value]) => (
-        <div key={name} className={styles.row}>
-          <dt>{name}</dt>
-          <dd>{value}</dd>
+        <div key={name} className="flex justify-between gap-4 border-t border-line py-2">
+          <dt className="text-muted print:text-print-muted">{name}</dt>
+          <dd className="text-end">{value}</dd>
         </div>
       ))}
-      <div className={`${styles.row} ${styles.total}`}>
-        <dt>{t.receipt.total}</dt>
-        <dd>{format.money(session.cost)}</dd>
+      <div className="flex justify-between gap-4 border-t border-line py-2 text-xl font-bold">
+        <dt className="text-muted print:text-print-muted">{t.receipt.total}</dt>
+        <dd className="text-end">{format.money(session.cost)}</dd>
       </div>
     </dl>
   )
@@ -63,7 +70,7 @@ export function ReceiptDialog({ session, onClose }: { session: Session; onClose:
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className="receipt m-auto w-[min(100%-2rem,26rem)] rounded-card border border-line bg-card p-6 text-ink backdrop:bg-shade print:visible print:absolute print:inset-[0_auto_auto_0] print:border-0 print:bg-print-page print:text-print"
       aria-labelledby="receipt-title"
       onCancel={(event) => {
         event.preventDefault() // закриває React, а не сам браузер
@@ -74,8 +81,8 @@ export function ReceiptDialog({ session, onClose }: { session: Session; onClose:
         {t.receipt.title} №{session.id}
       </h2>
       <ReceiptRows session={session} />
-      <p className="muted">{t.receipt.note}</p>
-      <div className={styles.buttons}>
+      <p className="text-muted">{t.receipt.note}</p>
+      <div className="mt-5 flex gap-3 print:hidden">
         <button type="button" className="button" onClick={() => print()}>
           {t.receipt.print}
         </button>

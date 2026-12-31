@@ -11,7 +11,6 @@ import { NotificationsSection } from './NotificationsSection'
 import { PaymentSection } from './PaymentSection'
 import { SecuritySection } from './SecuritySection'
 import { StationsSection } from './StationsSection'
-import styles from './SettingsPage.module.css'
 
 type SectionId =
   | 'general'
@@ -77,21 +76,27 @@ export function SettingsPage() {
   const Content = current.content
 
   return (
-    <div className="container page">
+    <div className="content-width py-page">
       <title>{`EVshare: ${t.pages.settings}`}</title>
-      <h1 className={chosen ? styles.titleInside : ''}>{t.pages.settings}</h1>
+      <h1 className={chosen ? 'max-lg:hidden' : ''}>{t.pages.settings}</h1>
 
-      <div className={`${styles.layout} ${chosen ? styles.inside : ''}`}>
-        <div className={styles.side}>
-          <nav className={`card ${styles.nav}`} aria-label={t.pages.settings}>
+      <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:mt-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className={`lg:sticky lg:top-4 ${chosen ? 'max-lg:hidden' : ''}`}>
+          <nav className="card grid gap-0.5 p-2" aria-label={t.pages.settings}>
             {sections.map((section) => (
               <Link
                 key={section.id}
                 to={`/settings?section=${section.id}`}
-                className={section === current ? styles.current : ''}
+                className={`flex min-h-13.5 items-center gap-3 rounded-[9px] px-3 py-2 text-ink no-underline after:ms-auto after:size-2 after:rotate-45 after:border-t-2 after:border-e-2 after:border-control hover:bg-accent-soft lg:min-h-11.5 lg:after:hidden rtl:after:-rotate-45 ${section === current ? 'lg:bg-accent-soft lg:font-semibold' : ''}`}
                 aria-current={section === current ? 'page' : undefined}
               >
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  className={`flex-none text-muted ${section === current ? 'lg:text-accent' : ''}`}
+                  aria-hidden="true"
+                >
                   <path
                     d={section.icon}
                     fill="none"
@@ -106,17 +111,17 @@ export function SettingsPage() {
             ))}
           </nav>
           {!user && (
-            <p className={styles.guest}>
+            <p className="mt-4 text-muted">
               {t.settings.guest} <Link to="/login">{t.pages.login}</Link>
             </p>
           )}
         </div>
 
-        <section className={styles.content} aria-labelledby="section-title">
-          <Link to="/settings" className={`link ${styles.back}`}>
+        <section className={`min-w-0 ${chosen ? '' : 'max-lg:hidden'}`} aria-labelledby="section-title">
+          <Link to="/settings" className="link mb-4 lg:hidden">
             {t.settings.allSections}
           </Link>
-          <h2 id="section-title">{t.settings.sections[current.id]}</h2>
+          <h2 id="section-title" className="mb-5">{t.settings.sections[current.id]}</h2>
           {/* key: інший користувач — інші поля форм */}
           <Content key={user?.id} />
         </section>

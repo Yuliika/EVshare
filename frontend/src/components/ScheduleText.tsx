@@ -17,7 +17,7 @@ export function ScheduleText({ hours }: { hours: DayHours[] }) {
   }
 
   return [...groups].map(([time, days]) => (
-    <span key={time} style={{ display: 'block' }}>
+    <span key={time} className="block">
       {days.length === 7
         ? t.stationPage.everyDay
         : days.map((day) => weekdayName(day, language)).join(', ')}

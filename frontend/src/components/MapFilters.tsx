@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { AMENITIES, CONNECTOR_TYPES, type Amenity, type ConnectorType, type Station, type User } from '../api'
+import { AMENITIES, CONNECTOR_TYPES, type Amenity, type ConnectorType, type Property, type Station, type User } from '../api'
 import { useSettings } from '../settings/SettingsContext'
 import { useFormat } from '../utils/useFormat'
 import { Icon } from './Icon'
-import styles from './MapFilters.module.css'
 
 const POWERS = [22, 50, 100]
 
@@ -26,8 +25,17 @@ export function defaultFilters(user: User | null): Filters {
   }
 }
 
-// Чи підходить станція під фільтри
-export function matches(station: Station, filters: Filters) {
+// Лишає об'єкти з відповідними місцями, а в кожному — лише ці місця
+export const applyFilters = (properties: Property[], filters: Filters) =>
+  properties
+    .map((property) => ({
+      ...property,
+      stations: property.stations.filter((station) => matches(station, filters)),
+    }))
+    .filter((property) => property.stations.length > 0)
+
+// Чи підходить місце під фільтри
+function matches(station: Station, filters: Filters) {
   return (
     station.pricePerKwh <= (filters.maxPrice ?? Infinity) &&
     filters.amenities.every((item) => station.amenities[item]) &&
@@ -44,17 +52,17 @@ export function matches(station: Station, filters: Filters) {
 interface Props {
   value: Filters
   onChange: (filters: Filters) => void
-  stations: Station[] // з них беремо найменшу й найбільшу ціну
+  properties: Property[] // з них беремо найменшу й найбільшу ціну
 }
 
 // Кнопка «Фільтри» й поля, які вона відкриває
-export function MapFilters({ value, onChange, stations }: Props) {
+export function MapFilters({ value, onChange, properties }: Props) {
   const { t } = useSettings()
   const format = useFormat()
   const [open, setOpen] = useState(false)
   const change = (part: Partial<Filters>) => onChange({ ...value, ...part })
 
-  const prices = stations.map((station) => station.pricePerKwh)
+  const prices = properties.flatMap((property) => property.stations.map((station) => station.pricePerKwh))
   const lowest = Math.floor(Math.min(...prices, 100))
   const highest = Math.ceil(Math.max(...prices, 0))
 
@@ -64,28 +72,28 @@ export function MapFilters({ value, onChange, stations }: Props) {
     value.amenities.length
 
   return (
-    <div className={styles.box}>
-      <div className={styles.buttons}>
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
-          className="button button--outline"
+          className="button button--outline gap-2.5"
           aria-expanded={open}
           aria-controls="map-filters"
           onClick={() => setOpen(!open)}
         >
           <Icon name="filter" size={20} />
           {t.map.filters}
-          {count > 0 && <span className={styles.count}>{count}</span>}
+          {count > 0 && <span className="min-w-6 rounded-full bg-accent text-sm leading-6 text-on-accent">{count}</span>}
         </button>
         {count > 0 && (
-          <button type="button" className={styles.reset} onClick={() => onChange(NO_FILTERS)}>
+          <button type="button" className="min-h-11 cursor-pointer px-1 text-link underline underline-offset-[0.2em]" onClick={() => onChange(NO_FILTERS)}>
             {t.map.reset}
           </button>
         )}
       </div>
 
       {open && (
-        <div id="map-filters" className={`card ${styles.fields}`}>
+        <div id="map-filters" className="card grid grid-cols-2 gap-4 p-4.5">
           <label className="field">
             {t.map.connector}
             <select
@@ -114,10 +122,11 @@ export function MapFilters({ value, onChange, stations }: Props) {
             </select>
           </label>
 
-          <label className={`field ${styles.wide}`}>
+          <label className="field col-span-full">
             {t.map.maxPrice} {format.price(value.maxPrice ?? highest)} {t.station.perKwh}
             <input
               type="range"
+              className="border-0 bg-transparent p-0 accent-accent"
               min={lowest}
               max={highest}
               step={0.5}
@@ -129,8 +138,8 @@ export function MapFilters({ value, onChange, stations }: Props) {
             />
           </label>
 
-          <div className={styles.wide}>
-            <label className="check">
+          <div className="col-span-full">
+            <label className="check me-5">
               <input
                 type="checkbox"
                 checked={value.freeOnly}
@@ -139,7 +148,7 @@ export function MapFilters({ value, onChange, stations }: Props) {
               {t.map.freeOnly}
             </label>
             {AMENITIES.map((item) => (
-              <label key={item} className="check">
+              <label key={item} className="check me-5">
                 <input
                   type="checkbox"
                   checked={value.amenities.includes(item)}

@@ -8,12 +8,13 @@ import { addMinutes, clock } from '../clock.js'
 import { AVATAR_MAX_BYTES, config, PHONE_CODE_MINUTES } from '../config.js'
 import { lock, query, transaction, update, type Values } from '../db.js'
 import { AppError } from '../errors.js'
-import { findUser, stationMap, type EventLog, type User } from '../models.js'
+import { findUser, type Notification, type User } from '../models.js'
 import { log } from '../rules.js'
 import { parse, passwordBody, phoneCodeBody, settingsBody } from '../schemas.js'
 import { auth, checkPassword, currentUser, hashPassword } from '../security.js'
-import { stationName, userView } from '../views.js'
+import { userView } from '../views.js'
 import { tokenView } from './auth.js'
+import { notificationViews } from './notifications.js'
 
 export const accountRoutes = Router()
 accountRoutes.use(auth())
@@ -119,44 +120,26 @@ accountRoutes.delete('/avatar', async (_req, res) => {
 
 // ---------- Сповіщення ----------
 
-async function notificationViews(events: EventLog[]) {
-  const stations = await stationMap(null, events.map((event) => event.station_id))
-  return events.map((event) => {
-    const station = stations.get(event.station_id ?? 0)
-    return {
-      id: event.id,
-      code: event.code,
-      channels: event.channels!.split(','),
-      station: station ? stationName(station) : null,
-      bookingId: event.booking_id,
-      amount: event.amount,
-      createdAt: event.created_at,
-    }
-  })
-}
-
 accountRoutes.get('/notifications', async (_req, res) => {
-  const events = await query<EventLog>(
+  const items = await query<Notification>(
     null,
-    `SELECT TOP 10 * FROM event_logs WHERE event_type = 'notification' AND user_id = @user ORDER BY id DESC`,
+    'SELECT TOP 10 * FROM notifications WHERE user_id = @user ORDER BY id DESC',
     { user: currentUser(res).id },
   )
-  res.json(await notificationViews(events))
+  res.json(await notificationViews(null, items))
 })
 
-// Віддає ще не показані сповіщення й одразу позначає їх показаними
+// Віддає ще не показані в кутку екрана й одразу позначає їх показаними.
+// Прочитаними вони стають окремо, у дзвіночку
 accountRoutes.post('/notifications/new', async (_req, res) => {
   const user = currentUser(res).id
-  const events = await transaction(async (tx) => {
+  const items = await transaction(async (tx) => {
     await lock(tx, 'users', user) // дві відкриті вкладки не покажуть одне й те саме двічі
-    const fresh = await query<EventLog>(
-      tx,
-      `SELECT * FROM event_logs
-       WHERE event_type = 'notification' AND user_id = @user AND resolved_at IS NULL ORDER BY id`,
-      { user },
-    )
-    for (const event of fresh) await update(tx, 'event_logs', event.id, { resolved_at: clock.now() })
+    const values = { user, now: clock.now() }
+    const where = 'user_id = @user AND shown_at IS NULL'
+    const fresh = await query<Notification>(tx, `SELECT * FROM notifications WHERE ${where} ORDER BY id`, values)
+    if (fresh.length) await query(tx, `UPDATE notifications SET shown_at = @now WHERE ${where}`, values)
     return fresh
   })
-  res.json(await notificationViews(events))
+  res.json(await notificationViews(null, items))
 })

@@ -1,10 +1,9 @@
-import styles from './HeroArt.module.css'
 
 // Ілюстрація першого екрана: місто, зарядна станція й авто, у яке тече струм.
 // Кольори беруться з теми, тому малюнок гарний і вдень, і вночі
 export function HeroArt() {
   return (
-    <svg viewBox="0 0 640 500" className={styles.art} aria-hidden="true">
+    <svg viewBox="0 0 640 500" className="h-auto w-full" aria-hidden="true">
       <defs>
         <linearGradient id="hero-car" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#7dd3fc" />
@@ -41,7 +40,7 @@ export function HeroArt() {
 
       {/* Вітряк: лопаті повільно обертаються */}
       <path d="M560 380 565 190h6l5 190z" fill="var(--text-muted)" />
-      <g className={styles.blades}>
+      <g className="origin-[568px_190px] animate-blades">
         <path
           d="M568 190q-9-36 0-70 9 34 0 70zM568 190q36 10 60 35-34-9-60-35zM568 190q-26 26-60 35 24-25 60-35z"
           fill="var(--art-post)"
@@ -58,7 +57,7 @@ export function HeroArt() {
       <rect x="440" y="400" width="106" height="12" rx="6" fill="#334155" />
       <rect x="464" y="236" width="58" height="42" rx="8" fill="#0b1120" />
       <rect x="471" y="250" width="44" height="14" rx="4" fill="none" stroke="#f1f5f9" strokeWidth="2" />
-      <rect className={styles.level} x="474" y="253" width="38" height="8" rx="2" fill="#4ade80" />
+      <rect className="origin-[474px_0] animate-level" x="474" y="253" width="38" height="8" rx="2" fill="#4ade80" />
       <path d="M498 296 474 334h16l-5 32 27-42h-17z" fill="#f1f5f9" />
 
       {/* Кабель: пунктир біжить від станції до авто */}
@@ -70,7 +69,7 @@ export function HeroArt() {
         strokeLinecap="round"
       />
       <path
-        className={styles.flow}
+        className="animate-cable [stroke-dasharray:10_16]"
         d="M452 318C412 318 432 402 398 402S386 336 366 336"
         fill="none"
         stroke="#4ade80"
@@ -98,7 +97,7 @@ export function HeroArt() {
       ))}
 
       {/* Іскри */}
-      <g className={styles.sparks} fill="var(--accent)">
+      <g className="animate-sparks" fill="var(--accent)">
         <path d="M404 176l-10 17h7l-3 13 12-18h-8zM306 130l-8 13h5l-2 11 10-15h-7zM428 116l-7 12h5l-2 9 9-13h-6z" />
       </g>
     </svg>

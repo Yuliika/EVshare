@@ -61,12 +61,16 @@ export async function one<T>(tx: Tx, text: string, values: Values = {}): Promise
 
 type Table =
   | 'users'
+  | 'properties'
+  | 'property_members'
   | 'charging_stations'
   | 'station_schedules_tariffs'
   | 'bookings'
   | 'charging_sessions'
   | 'meter_values'
   | 'financial_transactions'
+  | 'notifications'
+  | 'waitlist'
   | 'event_logs'
 
 // Назви таблиць і полів пишемо лише ми самі, від користувача приходять тільки значення
@@ -111,7 +115,7 @@ export async function transaction<T>(work: (tx: sql.Transaction) => Promise<T>):
 // Без цього двоє водіїв могли б одночасно зайняти один слот.
 //
 // Щоб запити не заблокували один одного, замикаємо завжди в такому порядку:
-// користувач → станція → бронювання → зарядка.
+// користувач → станція → бронювання → зарядка → черга.
 export async function lock<T>(tx: sql.Transaction, table: Table, id: number): Promise<T | undefined> {
   return one<T>(tx, `SELECT * FROM ${table} WITH (UPDLOCK, HOLDLOCK) WHERE id = @id`, { id })
 }

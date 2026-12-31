@@ -8,14 +8,15 @@ interface Props {
   children: ReactNode
 }
 
-// Вміст плавно з'являється, коли до нього докрутили. Стилі: .reveal у global.css
+// Вміст плавно з'являється, коли до нього докрутили.
+// Хто вимкнув анімації в системі (motion-safe), бачить усе одразу
 export function Reveal({ as = 'div', order = 0, className = '', children }: Props) {
   const { ref, seen } = useSeen<HTMLElement>()
   const Tag = as as 'div'
   return (
     <Tag
       ref={ref as React.RefObject<HTMLDivElement | null>}
-      className={`reveal ${seen ? 'reveal--seen' : ''} ${className}`}
+      className={`transition-[opacity,translate] duration-500 ease-out ${seen ? '' : 'motion-safe:translate-y-6 motion-safe:opacity-0'} ${className}`}
       style={{ transitionDelay: `${order * 90}ms` }}
     >
       {children}
